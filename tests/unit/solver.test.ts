@@ -366,6 +366,21 @@ describe('obstruction-aware placement (REQ-OBS-001)', () => {
     for (const slot of s.layout!.slots)
       expect(slot.centerXMm <= 150 - 40 || slot.centerXMm >= 170 + 40).toBe(true);
   });
+  it('a wide stretch left by moved fans is not bridged with plain plate: the span beside the obstruction stays open', () => {
+    const s = solve(
+      make((c) => {
+        c.radiator.obstructions = [
+          { xStartMm: 40, widthMm: 20, yStartMm: 20, depthMm: 20, zStartMm: 0, heightMm: 40 },
+        ];
+      }),
+    );
+    expect(s.valid).toBe(true);
+    const L = s.layout!;
+    for (const slot of L.slots)
+      expect(slot.centerXMm <= 0 || slot.centerXMm >= 100 || slot.centerXMm <= 40 - 40).toBe(true);
+    for (const m of L.modules)
+      expect(m.lengthMm).toBeLessThanOrEqual(maxModuleLengthMm(s.config) + 1e-9);
+  });
   it('an obstruction that misses the fan envelope becomes a cutout instead', () => {
     const s = solve(
       make((c) => {

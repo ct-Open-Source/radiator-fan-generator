@@ -386,6 +386,8 @@ export const en = {
   'field.automatic': 'automatic',
   'clip.estimate': 'Estimated strain while snapping on: {strain} % (beam theory, not measured).',
   'summary.fansFuture': 'Prepared positions',
+  'diag.layout.noModuleCut':
+    'The fans cannot be split into modules that fit your printer: one stretch of plate between possible cut points is longer than {limit} mm. Use a larger build plate, fewer fans or a different spacing.',
   'zip.readme': 'README',
 
   'diagram.title': 'How to measure',

@@ -298,7 +298,7 @@ export function solve(config: GeneratorConfig): Solution {
         diag('screw.tooLongForFan', 'warning', 'layout', { parameter: 'design.screwLengthMm' }),
       );
     }
-    if (fan.mountingHoleDiameterMm - config.design.screwShankDiameterMm > 0.8) {
+    if (fan.mountingHoleDiameterMm - config.design.screwShankDiameterMm > 1.5) {
       diagnostics.push(
         diag('screw.thinnerThanFanHole', 'warning', 'layout', {
           params: { hole: fan.mountingHoleDiameterMm, screw: config.design.screwShankDiameterMm },

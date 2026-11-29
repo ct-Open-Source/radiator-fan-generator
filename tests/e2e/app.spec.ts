@@ -332,3 +332,157 @@ test('mobile layout has no horizontal scrolling @mobile', async ({ page }) => {
     );
   for (const h of buttons) expect(h).toBeGreaterThanOrEqual(43);
 });
+
+// ---- schema v2 features ---------------------------------------------------------------------
+
+async function openAll(page: Page): Promise<void> {
+  for (const summary of await page.locator('details.section > summary').all()) {
+    const open = await summary.evaluate((el) => (el.parentElement as HTMLDetailsElement).open);
+    if (!open) await summary.click();
+  }
+}
+
+async function zipNames(page: Page): Promise<string[]> {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download complete package (ZIP)' }).click(),
+  ]);
+  return Object.keys(unzipSync(new Uint8Array(readFileSync((await download.path())!))));
+}
+
+test('the installation height is optional and only ever a hint', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await expect(page.locator('[id="field-radiator.availableHeightMm"]')).toHaveCount(0);
+  await page.getByLabel('I know the available height').check();
+  await setNumber(page, 'radiator.availableHeightMm', '30');
+  await ready(page);
+  // a far too small height never blocks: a hint appears and downloads stay enabled
+  await expect(page.getByText(/It will likely stick out by about/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download complete package (ZIP)' })).toBeEnabled();
+  await expect(page.locator('.summary')).toContainText(/sticks out by about/);
+  await setNumber(page, 'radiator.availableHeightMm', '200');
+  await ready(page);
+  await expect(page.getByText(/It will likely stick out by about/)).toHaveCount(0);
+  await expect(page.locator('.summary')).toContainText(/fits: assembly/);
+});
+
+test('fans between the magnets lower the assembly height', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  const height = async () =>
+    Number(
+      /Assembly height[^\n]*\n?\s*([\d.]+)/.exec(await page.locator('.summary').innerText())![1],
+    );
+  const under = await height();
+  await page.locator('[id="field-fans.placement"]').selectOption('inline');
+  await ready(page);
+  expect(await height()).toBeLessThan(under);
+  await expect(page.locator('.summary')).toContainText(/between the magnets/);
+});
+
+test('press fit without magnets: spring settings appear, magnet fields and cover discs disappear', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await ready(page);
+  await page.locator('[id="field-attachment.method"]').selectOption('press-fit');
+  await ready(page);
+  await expect(page.locator('[id="field-attachment.magnetDiameterMm"]')).toHaveCount(0);
+  await expect(page.locator('[id="field-compliant.preloadMm"]')).toBeVisible();
+  await expect(page.getByTestId('spring-estimate')).toContainText(/not measured/);
+  const names = await zipNames(page);
+  expect(names.some((n) => n.startsWith('stl/magnet-cover'))).toBe(false);
+  expect(names).toContain('calibration/calibration-spring.stl');
+  expect(names.some((n) => n.includes('calibration-magnet-pocket'))).toBe(false);
+});
+
+test('incompatible combinations are explained and block downloads until fixed', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await ready(page);
+  await page.locator('[id="field-fanMounting.method"]').selectOption('clips');
+  await expect(
+    page.getByText(/Printed clips need the fans between the magnets/).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Download complete package (ZIP)' }),
+  ).toBeDisabled();
+  await page.locator('[id="field-fans.placement"]').selectOption('inline');
+  await ready(page);
+  await expect(page.getByRole('button', { name: 'Download complete package (ZIP)' })).toBeEnabled();
+  // upward magnets need the height
+  await page.locator('[id="field-attachment.method"]').selectOption('magnet-up');
+  await expect(
+    page.getByText(/Upward-facing magnets need the available installation height/).first(),
+  ).toBeVisible();
+});
+
+test('connectors give left / center / right modules; cable guide and sensor holder are exported', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await ready(page);
+  await openAll(page);
+  await page.getByLabel('Join modules with dovetail connectors').check();
+  await page.locator('[id="field-cable.mode"]').selectOption('guide');
+  await page.getByLabel('Temperature probe holder (separate part)').check();
+  await ready(page);
+  const names = await zipNames(page);
+  expect(names.some((n) => n.startsWith('stl/module-left-'))).toBe(true);
+  expect(names.some((n) => n.startsWith('stl/module-right-'))).toBe(true);
+  expect(names.some((n) => n.startsWith('stl/sensor-holder'))).toBe(true);
+  expect(names).toContain('calibration/calibration-connector-tab.stl');
+});
+
+test('obstructions can be added; an impossible one is explained instead of producing geometry', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await ready(page);
+  await openAll(page);
+  await page.getByRole('button', { name: 'Add obstruction' }).click();
+  await expect(page.getByRole('heading', { name: 'Obstruction 1' })).toBeVisible();
+  // by default the box sits in the gap between two fans: it becomes a plate cutout and generation works
+  await ready(page);
+  // a box wide enough that no fan layout can avoid it: the app must say so
+  await setNumber(page, 'radiator.obstructions.0.xStartMm', '170');
+  await setNumber(page, 'radiator.obstructions.0.widthMm', '200');
+  await expect(page.getByText(/No fan layout avoids the obstructions/).first()).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Download complete package (ZIP)' }),
+  ).toBeDisabled();
+  // a narrower box can be avoided: the layout moves a fan aside and the viewer offers the obstruction layer
+  await setNumber(page, 'radiator.obstructions.0.widthMm', '30');
+  await ready(page);
+  await expect(page.getByLabel('Obstructions (not exported)')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove obstruction 1' }).click();
+  await expect(page.getByRole('heading', { name: 'Obstruction 1' })).toHaveCount(0);
+});
+
+test('empty positions can be prepared for later fans and get blanking plugs', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.locator('[id="field-fans.populationMode"]').selectOption('count');
+  await setNumber(page, 'fans.count', '2');
+  await page.locator('[id="field-fans.emptySlots"]').selectOption('future');
+  await ready(page);
+  const names = await zipNames(page);
+  expect(names.some((n) => n.startsWith('stl/blanking-plug'))).toBe(true);
+});
+
+test('the German interface shows no raw keys with every section open', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.getByLabel(/Language|Sprache/).selectOption({ label: 'Deutsch' });
+  await openAll(page);
+  await page.locator('[id="field-attachment.method"]').selectOption('magnet-side-press-fit');
+  await page.locator('[id="field-cable.mode"]').selectOption('guide');
+  await page.getByRole('button', { name: 'Hindernis hinzufügen' }).click();
+  const text = await page.locator('body').innerText();
+  expect(text).not.toMatch(
+    /\b(field|diag|section|summary|status|viewer|downloads|notice|actions|compat|app|instr|bom)\.[A-Za-z.-]+/,
+  );
+  expect(text).toContain('Ich kenne die verfügbare Höhe');
+});

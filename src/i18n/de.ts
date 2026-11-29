@@ -391,6 +391,8 @@ export const de: Messages = {
   'field.automatic': 'automatisch',
   'clip.estimate': 'Geschätzte Dehnung beim Einrasten: {strain} % (Balkentheorie, nicht gemessen).',
   'summary.fansFuture': 'Vorbereitete Positionen',
+  'diag.layout.noModuleCut':
+    'Die Lüfter lassen sich nicht in Module aufteilen, die auf Ihren Drucker passen: Ein Plattenabschnitt zwischen möglichen Schnittstellen ist länger als {limit} mm. Verwenden Sie ein größeres Druckbett, weniger Lüfter oder einen anderen Abstand.',
   'zip.readme': 'README',
 
   'diagram.title': 'So wird gemessen',

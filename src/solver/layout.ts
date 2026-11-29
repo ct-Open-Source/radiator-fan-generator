@@ -250,6 +250,43 @@ interface Interval {
   slotIndexes: number[];
 }
 
+/**
+ * Covered intervals for an irregular slot layout (obstruction-aware or custom placement). The plate
+ * reaches `reachMm` beyond the outer edge of a fan group; a gap wider than `bridgeMm` is NOT bridged:
+ * the plate ends there and a new interval begins, so the span beside an obstruction stays open
+ * (and modules stay short) instead of becoming a long plain plate.
+ */
+function irregularIntervals(
+  slots: readonly SlotSpec[],
+  fanSize: number,
+  reachMm: number,
+  bridgeMm: number,
+  coverageWidthMm: number,
+): Interval[] {
+  const intervals: Interval[] = [];
+  let group: number[] = [];
+  const flush = (): void => {
+    if (!group.length) return;
+    const first = slots[group[0]!]!;
+    const last = slots[group[group.length - 1]!]!;
+    intervals.push({
+      start: Math.max(0, first.centerXMm - fanSize / 2 - reachMm),
+      end: Math.min(coverageWidthMm, last.centerXMm + fanSize / 2 + reachMm),
+      slotIndexes: [...group],
+    });
+    group = [];
+  };
+  for (let i = 0; i < slots.length; i++) {
+    if (i > 0) {
+      const gap = slots[i]!.centerXMm - slots[i - 1]!.centerXMm - fanSize;
+      if (gap > bridgeMm) flush();
+    }
+    group.push(i);
+  }
+  flush();
+  return intervals;
+}
+
 function evenCenters(coverageWidthMm: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) => ((i + 0.5) * coverageWidthMm) / n);
 }
@@ -313,6 +350,7 @@ export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
     if (fanCount > nSp) return fail('layout.countExceedsMax', { requested: fanCount, max: nSp });
     const margin = (W - fanCount * S - (fanCount - 1) * gap) / 2;
     let centers = Array.from({ length: fanCount }, (_, i) => margin + S / 2 + i * (S + gap));
+    let adjusted = false;
     if (centers.some((c) => isForbidden(c, inputs.forbiddenCenterIntervals))) {
       const placed = placeAvoiding(
         centers,
@@ -323,18 +361,21 @@ export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
       );
       if (!placed) return fail('layout.obstructionConflict');
       centers = placed;
+      adjusted = true;
     }
     slots = centers.map((c, i) => ({ index: i, centerXMm: c, kind: 'fan' }));
     // The plate extends only about half a gap beyond the outer fans (at least one site cell), not over
     // the whole leftover width: that keeps the end modules short and saves material.
     const reach = Math.max(cell, gap / 2);
-    intervals = [
-      {
-        start: Math.max(0, centers[0]! - S / 2 - reach),
-        end: Math.min(W, centers[centers.length - 1]! + S / 2 + reach),
-        slotIndexes: slots.map((s) => s.index),
-      },
-    ];
+    intervals = adjusted
+      ? irregularIntervals(slots, S, reach, 2 * reach + gap, W)
+      : [
+          {
+            start: Math.max(0, centers[0]! - S / 2 - reach),
+            end: Math.min(W, centers[centers.length - 1]! + S / 2 + reach),
+            slotIndexes: slots.map((s) => s.index),
+          },
+        ];
   } else if (pop.emptySlots !== 'none' && pop.mode === 'count' && fanCount < nMax) {
     // Slot grid at the maximum count; installed fans spread over the allowed slots.
     const p = W / nMax;
@@ -376,6 +417,7 @@ export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
   } else {
     if (fanCount > nMax) return fail('layout.countExceedsMax', { requested: fanCount, max: nMax });
     let centers = evenCenters(W, fanCount);
+    let adjusted = false;
     if (centers.some((c) => isForbidden(c, inputs.forbiddenCenterIntervals))) {
       const placed = placeAvoiding(
         centers,
@@ -386,6 +428,7 @@ export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
       );
       if (!placed) return fail('layout.obstructionConflict');
       centers = placed;
+      adjusted = true;
     }
     slots = centers.map((c, i) => ({ index: i, centerXMm: c, kind: 'fan' }));
     if (pop.mode === 'material-saving') {
@@ -400,6 +443,11 @@ export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
         } else merged.push({ start: a, end: b, slotIndexes: [s.index] });
       }
       intervals = merged;
+    } else if (adjusted) {
+      // Fans were moved around obstructions: the nominal even gap sets how far the plate reaches.
+      const nominalGap = Math.max(2 * cell, W / fanCount - S);
+      const reach = nominalGap / 2;
+      intervals = irregularIntervals(slots, S, reach, 2 * reach + nominalGap, W);
     } else {
       intervals = [{ start: 0, end: W, slotIndexes: slots.map((s) => s.index) }];
     }

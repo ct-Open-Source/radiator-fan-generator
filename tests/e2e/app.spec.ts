@@ -456,7 +456,12 @@ test('obstructions can be added; an impossible one is explained instead of produ
   // a narrower box can be avoided: the layout moves a fan aside and the viewer offers the obstruction layer
   await setNumber(page, 'radiator.obstructions.0.widthMm', '30');
   await ready(page);
-  await expect(page.getByLabel('Obstructions (not exported)')).toBeVisible();
+  // the layer toggle lives in the 3D viewer, which degrades to a text summary without WebGL
+  if (await page.locator('.viewer-canvas canvas').count()) {
+    await expect(page.getByLabel('Obstructions (not exported)')).toBeVisible();
+  } else {
+    await expect(page.getByText(/3D preview is unavailable/)).toBeVisible();
+  }
   await page.getByRole('button', { name: 'Remove obstruction 1' }).click();
   await expect(page.getByRole('heading', { name: 'Obstruction 1' })).toHaveCount(0);
 });

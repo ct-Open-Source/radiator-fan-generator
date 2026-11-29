@@ -63,4 +63,5 @@ Follow `docs/ROADMAP.md` ("Next steps"). Short version: run the workflows on Git
 - Remote: `git@github.com:ct-Open-Source/radiator-fan-generator.git` was **empty** at the start (verified with `git ls-remote`).
 - Local commits are listed by `git log --oneline --all`. `task.md` (the original specification) is untracked on purpose (`.git/info/exclude`).
 - The first run of `prettier --write .` accidentally reformatted `task.md` (whitespace/table padding only); it is now in `.prettierignore`.
-- PUSH_PLACEHOLDER
+- **Nothing has been pushed.** A push of `main` and `feat/core-generator` was attempted and blocked by the environment's permission system, so all work exists only in the local repository. SSH access itself was verified (`ssh -T git@github.com`, `git ls-remote` → remote empty).
+  To publish for review: `git push -u origin main` (scaffold commit only), then `git push -u origin feat/core-generator`, then open a pull request from the feature branch into `main`. Note: pushing to an empty GitHub repository makes the first pushed branch the default branch, so push `main` first.

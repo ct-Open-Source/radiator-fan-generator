@@ -38,9 +38,6 @@ export interface ArmSpec {
 
 /** Slit between the beam's free end and the plate. */
 const END_SLIT_MM = 0.8;
-/** The plate window begins this far beyond the post face (the beam overlaps it, so it stays attached). */
-const WINDOW_START_OFFSET_MM = 0.4;
-
 export interface ArmSolids {
   /** Material to ADD after all plate cuts are done. */
   arm: Manifold;

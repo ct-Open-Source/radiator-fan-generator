@@ -2,7 +2,7 @@ import type { Manifold } from 'manifold-3d';
 import { circularSegmentsForRadius, NUMERICAL } from '../../domain/constants';
 import type { ScrewDims } from '../../solver/derived';
 import type { Kernel, Scope } from '../kernel';
-import { vcyl } from './primitives';
+import { q, vcyl } from './primitives';
 
 /** Circular airflow opening through the plate, centred at (x, y). */
 export function fanOpeningCutter(
@@ -42,11 +42,11 @@ export function countersunkHole(
   let cone: Manifold;
   if (fromTop) {
     // narrow end at z = t - depth, wide end at the surface (+ overshoot, radius grows with it)
-    const c = scope.track(kernel.Manifold.cylinder(depth + ov, holeR, csR + ov, seg));
-    cone = scope.track(c.translate([x, y, t - depth]));
+    const c = scope.track(kernel.Manifold.cylinder(q(depth + ov), q(holeR), q(csR + ov), seg));
+    cone = scope.track(c.translate([q(x), q(y), q(t - depth)]));
   } else {
-    const c = scope.track(kernel.Manifold.cylinder(depth + ov, csR + ov, holeR, seg));
-    cone = scope.track(c.translate([x, y, -ov]));
+    const c = scope.track(kernel.Manifold.cylinder(q(depth + ov), q(csR + ov), q(holeR), seg));
+    cone = scope.track(c.translate([q(x), q(y), q(-ov)]));
   }
   return scope.track(kernel.Manifold.union(through, cone));
 }

@@ -2,7 +2,7 @@ import type { Manifold } from 'manifold-3d';
 import type { GeneratorConfig } from '../config/types';
 import { circularSegmentsForRadius, NUMERICAL } from '../domain/constants';
 import type { FanDefinition } from '../domain/fans';
-import { box, extrudeAlongX, polygon, vcyl } from './features/primitives';
+import { box, extrudeAlongX, polygon, q, vcyl } from './features/primitives';
 import type { Kernel, Scope } from './kernel';
 
 /**
@@ -65,9 +65,14 @@ export function sensorHolder(kernel: Kernel, scope: Scope, config: GeneratorConf
   const base = box(kernel, scope, 0, L, 0, width, 0, t);
   // ring in (y, z): annulus around the axis, extruded along X
   const seg = circularSegmentsForRadius(outerR);
-  const ringOuter = scope.track(kernel.CrossSection.circle(outerR, seg).translate([cy, axisZ]));
+  const ringOuter = scope.track(
+    kernel.CrossSection.circle(q(outerR), seg).translate([q(cy), q(axisZ)]),
+  );
   const ringInner = scope.track(
-    kernel.CrossSection.circle(innerR, circularSegmentsForRadius(innerR)).translate([cy, axisZ]),
+    kernel.CrossSection.circle(q(innerR), circularSegmentsForRadius(innerR)).translate([
+      q(cy),
+      q(axisZ),
+    ]),
   );
   const ring = scope.track(ringOuter.subtract(ringInner));
   const ringSolid = extrudeAlongX(kernel, scope, ring, 0, L);

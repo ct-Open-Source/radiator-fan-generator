@@ -2,6 +2,7 @@ import type { Manifold } from 'manifold-3d';
 import { circularSegmentsForRadius, NUMERICAL } from '../../domain/constants';
 import type { MagnetPocketDims } from '../../solver/magnet';
 import type { Kernel, Scope } from '../kernel';
+import { box, q, vcyl } from './primitives';
 
 /**
  * Side-facing two-stage magnet pocket (axis along Y).
@@ -25,7 +26,7 @@ function holeAlongY(
 ): Manifold {
   const { CrossSection, Manifold } = kernel;
   const segments = circularSegmentsForRadius(radius);
-  let section = scope.track(CrossSection.circle(radius, segments));
+  let section = scope.track(CrossSection.circle(q(radius), segments));
   if (teardrop) {
     const a = radius / Math.SQRT2;
     const roof = scope.track(
@@ -42,9 +43,9 @@ function holeAlongY(
   }
   // extrude() builds along +Z. rotate([90,0,0]) maps (x, y, z) -> (x, -z, y):
   // profile v -> world Z, extrusion -> -Y. So extrude by (yTo - yFrom) and shift to yTo.
-  const solid = scope.track(Manifold.extrude(section, yTo - yFrom));
+  const solid = scope.track(Manifold.extrude(section, q(yTo) - q(yFrom)));
   const rotated = scope.track(solid.rotate([90, 0, 0]));
-  return scope.track(rotated.translate([centerX, yTo, centerZ]));
+  return scope.track(rotated.translate([q(centerX), q(yTo), q(centerZ)]));
 }
 
 export interface PocketPlacement {
@@ -134,21 +135,31 @@ export function magnetBoss(
   placement: PocketPlacement,
   plateThicknessMm: number,
 ): Manifold {
-  const { Manifold } = kernel;
   const x0 = placement.centerXMm - dims.bossWidthMm / 2;
   // Starts inside the plate (not at z = 0) so the boss shares volume, not just a face, with it.
   const z0 = plateThicknessMm / 2;
-  const box = scope.track(
-    Manifold.cube([dims.bossWidthMm, dims.bossDepthMm, dims.bossHeightMm - z0]),
-  );
   const y0 = placement.side === 'minusY' ? 0 : placement.moduleDepthMm - dims.bossDepthMm;
-  return scope.track(box.translate([x0, y0, z0]));
+  return box(
+    kernel,
+    scope,
+    x0,
+    x0 + dims.bossWidthMm,
+    y0,
+    y0 + dims.bossDepthMm,
+    z0,
+    dims.bossHeightMm,
+  );
 }
 
 /** The separate, flat cover disc ("Oblate"). Printed on its large face; thickness along Z. */
 export function coverDisc(kernel: Kernel, scope: Scope, dims: MagnetPocketDims): Manifold {
   const r = dims.coverDiameterMm / 2;
-  const cyl = kernel.Manifold.cylinder(dims.coverThicknessMm, r, r, circularSegmentsForRadius(r));
+  const cyl = kernel.Manifold.cylinder(
+    q(dims.coverThicknessMm),
+    q(r),
+    q(r),
+    circularSegmentsForRadius(r),
+  );
   return scope.track(cyl);
 }
 
@@ -162,12 +173,8 @@ export function upColumn(
   plateThicknessMm: number,
   topZMm: number,
 ): Manifold {
-  const z0 = plateThicknessMm / 2; // share volume with the plate, not just a face
-  const r = dims.columnRadiusMm;
-  const cyl = scope.track(
-    kernel.Manifold.cylinder(topZMm - z0, r, r, circularSegmentsForRadius(r)),
-  );
-  return scope.track(cyl.translate([x, y, z0]));
+  // starts inside the plate so the column shares volume, not just a face, with it
+  return vcyl(kernel, scope, dims.columnRadiusMm, x, y, plateThicknessMm / 2, topZMm);
 }
 
 /** Two-stage pocket cutter for an upward-facing magnet; opens at z = topZMm (the contact plane). */
@@ -181,17 +188,23 @@ export function upPocketCutter(
 ): Manifold {
   const ov = NUMERICAL.cutterOvershootMm;
   const lap = NUMERICAL.unionOverlapMm;
-  const rr = dims.recessDiameterMm / 2;
-  const pr = dims.pocketDiameterMm / 2;
-  const recess = scope.track(
-    kernel.Manifold.cylinder(dims.recessDepthMm + ov, rr, rr, circularSegmentsForRadius(rr)),
+  const recess = vcyl(
+    kernel,
+    scope,
+    dims.recessDiameterMm / 2,
+    x,
+    y,
+    topZMm - dims.recessDepthMm,
+    topZMm + ov,
   );
-  const recessAt = scope.track(recess.translate([x, y, topZMm - dims.recessDepthMm]));
-  const pocket = scope.track(
-    kernel.Manifold.cylinder(dims.pocketDepthMm + lap, pr, pr, circularSegmentsForRadius(pr)),
+  const pocket = vcyl(
+    kernel,
+    scope,
+    dims.pocketDiameterMm / 2,
+    x,
+    y,
+    topZMm - dims.recessDepthMm - dims.pocketDepthMm,
+    topZMm - dims.recessDepthMm + lap,
   );
-  const pocketAt = scope.track(
-    pocket.translate([x, y, topZMm - dims.recessDepthMm - dims.pocketDepthMm]),
-  );
-  return scope.track(kernel.Manifold.union(recessAt, pocketAt));
+  return scope.track(kernel.Manifold.union(recess, pocket));
 }

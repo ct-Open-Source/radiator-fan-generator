@@ -24,6 +24,14 @@ export const MAGNET_SITE_MAX_SPACING_MM = 150;
 const PLACEMENT_STEP_MM = 0.5;
 const EPS = 1e-6;
 
+/**
+ * Layout coordinates are snapped to a 1 micrometre grid. Positions such as 133.33333333333334 and
+ * 133.3333333333333 mean the same thing, but as boolean-operation inputs they create sub-nanometre
+ * sliver triangles. Snapping makes logically equal values identical (see docs/GEOMETRY.md).
+ */
+export const LAYOUT_GRID_MM = 0.001;
+export const snap = (v: number): number => Math.round(v / LAYOUT_GRID_MM) * LAYOUT_GRID_MM;
+
 export interface SlotSpec {
   index: number;
   centerXMm: number;
@@ -435,8 +443,8 @@ export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
     for (let c = 0; c < cuts.length - 1; c++) {
       const a = cuts[c]!;
       const b = cuts[c + 1]!;
-      const x0 = boundary(a);
-      const x1 = boundary(b);
+      const x0 = snap(boundary(a));
+      const x1 = snap(boundary(b));
       const mod = list.slice(a, b);
       const wl = left(a) - x0;
       const wr = x1 - right(b - 1);
@@ -449,11 +457,11 @@ export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
       }
       if (wr >= cell - EPS) candidates.push({ x: x1 - x0 - wr / 2, end: true });
       if (candidates.length === 0) return fail('layout.noSiteFits');
-      const sites = selectSites(candidates, inputs.sitesPerModuleOverride);
+      const sites = selectSites(candidates, inputs.sitesPerModuleOverride).map(snap);
       const isFirst = c === 0;
       const isLast = c === cuts.length - 2;
       const slotsLocal: ModuleSlot[] = mod.map((s) => ({
-        centerLocalXMm: s.centerXMm - x0,
+        centerLocalXMm: snap(s.centerXMm - x0),
         kind: s.kind as 'fan' | 'future' | 'closed',
       }));
       modules.push({
@@ -461,7 +469,7 @@ export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
         role: isFirst && isLast ? 'single' : isFirst ? 'left' : isLast ? 'right' : 'center',
         intervalIndex: ii,
         xStartMm: x0,
-        lengthMm: x1 - x0,
+        lengthMm: snap(x1 - x0),
         slots: slotsLocal,
         fanCount: slotsLocal.filter((s) => s.kind === 'fan').length,
         openingCentersLocalXMm: slotsLocal

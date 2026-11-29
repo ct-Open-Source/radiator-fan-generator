@@ -1,4 +1,5 @@
 import type { GeneratorConfig } from '../config/types';
+import { effectiveChamferMm } from './derived';
 
 /**
  * Compliant (press-fit) spring arms and fan clips: dimensions and beam-theory ESTIMATES.
@@ -41,7 +42,18 @@ export function springDims(config: GeneratorConfig): SpringDims {
     cellWidthMm: postWidthMm + c.armLengthMm,
     padProtrusionMm: config.radiator.installClearancePerSideMm + c.preloadMm,
     windowDepthMm: 2 * c.travelMm + c.thicknessMm,
-    rootFilletMm: Math.min(c.thicknessMm, 2),
+    // The tension-side root fillet reaches (travel - fillet) from the module edge. It must stay clear
+    // of the plate's bottom bevel, otherwise its foot pokes below the bevel (a sliver / pinch).
+    rootFilletMm: Math.max(
+      0,
+      Math.min(
+        c.thicknessMm,
+        2,
+        c.travelMm -
+          effectiveChamferMm(config.design.edgeChamferMm, config.design.plateThicknessMm) -
+          0.3,
+      ),
+    ),
   };
 }
 

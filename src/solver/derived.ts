@@ -123,3 +123,8 @@ export function usesSprings(config: GeneratorConfig): boolean {
   const m = config.attachment.method;
   return m === 'press-fit' || m === 'magnet-side-press-fit';
 }
+
+/** Bottom chamfer that always leaves at least 1 mm of vertical plate edge. */
+export function effectiveChamferMm(requestedMm: number, plateThicknessMm: number): number {
+  return Math.max(0, Math.min(requestedMm, plateThicknessMm - 1));
+}

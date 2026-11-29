@@ -18,7 +18,13 @@ import {
 import { blankingPlug, sensorHolder } from './extras';
 import { coverDisc } from './features/magnetPocket';
 import { withScope, type Kernel, type Scope } from './kernel';
-import { boundingBox, meshFromManifold, type BoundingBox, type MeshData } from './mesh';
+import {
+  boundingBox,
+  fixCollinearTriangles,
+  meshFromManifold,
+  type BoundingBox,
+  type MeshData,
+} from './mesh';
 import { buildModule } from './module';
 
 export type PartKind = 'module' | 'cover' | 'plug' | 'accessory' | 'calibration';
@@ -66,7 +72,8 @@ function build(scope: Scope, make: (scope: Scope) => Manifold, label: string): M
   }
   // Clean up zero-area triangles and edge-only contacts before meshing (see NUMERICAL).
   const clean = scope.track(solid.simplify(NUMERICAL.simplifyToleranceMm));
-  return meshFromManifold(clean);
+  // Zero-area collinear triangles (legitimate in a boolean result) are removed by edge flips.
+  return fixCollinearTriangles(meshFromManifold(clean)).mesh;
 }
 
 /**

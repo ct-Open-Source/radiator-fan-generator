@@ -1,4 +1,5 @@
 import type { GeneratorConfig } from '../config/types';
+import { DESIGN_RULES } from '../domain/constants';
 import { usesMagnets, usesSprings } from './derived';
 import { computeMagnetPocket } from './magnet';
 import { springDims } from './compliant';
@@ -16,7 +17,10 @@ export interface MechanismSlot {
 }
 
 export interface CellSpec {
+  /** Width of the mechanisms themselves (bosses, spring arms) side by side. */
   widthMm: number;
+  /** Width a half spacer zone must have to carry the cell: mechanisms plus an end margin on both sides. */
+  reserveMm: number;
   slots: MechanismSlot[];
 }
 
@@ -36,5 +40,6 @@ export function cellSpec(config: GeneratorConfig): CellSpec {
     slots.push({ kind: 'spring', centerOffsetMm: cursor + w / 2, widthMm: w });
     cursor += w + CELL_GAP_MM;
   }
-  return { widthMm: Math.max(0, cursor - CELL_GAP_MM), slots };
+  const widthMm = Math.max(0, cursor - CELL_GAP_MM);
+  return { widthMm, reserveMm: widthMm + 2 * DESIGN_RULES.siteEndMarginMm, slots };
 }

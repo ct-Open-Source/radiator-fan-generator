@@ -1,7 +1,8 @@
 import type { CrossSection, Manifold } from 'manifold-3d';
-import { circularSegmentsForRadius, NUMERICAL } from '../../domain/constants';
+import { circularSegmentsForRadius } from '../../domain/constants';
+import { effectiveChamferMm } from '../../solver/derived';
+import { q } from './primitives';
 import type { Kernel, Scope } from '../kernel';
-import { extrudeAlongX, extrudeAlongY, polygon } from './primitives';
 
 /** One quarter-round corner cutter with its corner at the origin (material outside the arc). */
 function cornerCutter(kernel: Kernel, scope: Scope, r: number): CrossSection {
@@ -16,71 +17,75 @@ export interface PlateOptions {
   lengthMm: number;
   depthMm: number;
   thicknessMm: number;
-  cornerRadiusMm: number;
-  freeLeft: boolean;
-  freeRight: boolean;
+  /** Corner radius at the free left / right end (0 where the end is joined to a neighbour). */
+  cornerRadiusLeftMm: number;
+  cornerRadiusRightMm: number;
+  /** 45 degree bottom chamfer along the perimeter (elephant-foot relief). 0 = none. */
+  chamferMm: number;
+  /**
+   * Whether the left / right END carries the bevel. Joined ends (dovetail tab or socket) do not:
+   * the tab's bottom face would start exactly on the bevel line, and a V-groove would weaken it.
+   */
+  bevelLeft: boolean;
+  bevelRight: boolean;
 }
 
-/** Plate outline with rounded outer corners at free module ends. */
-export function plateSolid(kernel: Kernel, scope: Scope, o: PlateOptions): Manifold {
-  const { lengthMm: L, depthMm: D, thicknessMm: t, cornerRadiusMm: r } = o;
-  let outline: CrossSection = scope.track(kernel.CrossSection.square([L, D]));
-  if (r > 0.1) {
-    const cutter = cornerCutter(kernel, scope, r);
-    const place = (sx: number, sy: number, x: number, y: number): CrossSection => {
-      const flipped = scope.track(cutter.scale([sx, sy]));
-      return scope.track(flipped.translate([x, y]));
-    };
-    const cutters: CrossSection[] = [];
-    if (o.freeLeft) cutters.push(place(1, 1, 0, 0), place(1, -1, 0, D));
-    if (o.freeRight) cutters.push(place(-1, 1, L, 0), place(-1, -1, L, D));
-    for (const c of cutters) outline = scope.track(outline.subtract(c));
-  }
-  return scope.track(kernel.Manifold.extrude(outline, t));
+/** Minimum distance kept between a rounded corner and the nearest mounting cell. */
+export const CORNER_CELL_CLEARANCE_MM = 0.3;
+
+/**
+ * Corner radius for one free end, limited so it never reaches into a mounting cell. A radius that
+ * ends exactly at a boss face would create a tangential contact (a pinch) that cannot be
+ * represented in a welded STL, so the rule keeps a fixed clearance instead of relying on luck.
+ */
+export function effectiveCornerRadiusMm(requestedMm: number, freeSpaceToCellMm: number): number {
+  return Math.max(0, Math.min(requestedMm, freeSpaceToCellMm - CORNER_CELL_CLEARANCE_MM));
 }
 
 /**
- * 45 degree chamfers on the plate's bottom perimeter (elephant-foot relief). Returned as cutters;
- * the X-end chamfers are only produced at free ends because joined ends must stay flush.
+ * Plate with rounded free corners and a bottom chamfer, built as ONE convex hull of the inset
+ * outline (at the bed) and the full outline (at chamfer height and at the top). A rounded rectangle
+ * is convex, so the hull is exact, and no separate chamfer cutters exist that could end exactly on
+ * another feature (which produced pinches in welded STL).
  */
-export function chamferCutters(
-  kernel: Kernel,
-  scope: Scope,
-  lengthMm: number,
-  depthMm: number,
-  chamferMm: number,
-  freeLeft: boolean,
-  freeRight: boolean,
-): Manifold[] {
-  const c = chamferMm;
-  if (c <= 0.05) return [];
-  const ov = NUMERICAL.cutterOvershootMm;
-  const out: Manifold[] = [];
-  // right triangle covering the corner, hypotenuse through (c, 0) and (0, c), extended by ov
-  const tri = (): Array<[number, number]> => [
-    [-ov, -ov],
-    [c + ov, -ov],
-    [-ov, c + ov],
-  ];
-  // along X at y = 0 and y = D (profile in (y, z))
-  const yLow = polygon(kernel, scope, tri());
-  out.push(extrudeAlongX(kernel, scope, yLow, -ov, lengthMm + ov));
-  const yHigh = polygon(
-    kernel,
-    scope,
-    tri().map(([a, b]) => [depthMm - a, b] as [number, number]),
-  );
-  out.push(extrudeAlongX(kernel, scope, yHigh, -ov, lengthMm + ov));
-  // along Y at free x ends (profile in (x, z))
-  if (freeLeft)
-    out.push(extrudeAlongY(kernel, scope, polygon(kernel, scope, tri()), -ov, depthMm + ov));
-  if (freeRight) {
-    const p = polygon(
-      kernel,
-      scope,
-      tri().map(([a, b]) => [lengthMm - a, b] as [number, number]),
+export function plateSolid(kernel: Kernel, scope: Scope, o: PlateOptions): Manifold {
+  const { lengthMm: L, depthMm: D, thicknessMm: t } = o;
+  let outline: CrossSection = scope.track(kernel.CrossSection.square([q(L), q(D)]));
+  const round = (r: number, x: number, sx: number): void => {
+    if (r <= 0.1) return;
+    const cutter = cornerCutter(kernel, scope, r);
+    for (const [sy, y] of [
+      [1, 0],
+      [-1, D],
+    ] as const) {
+      const placed = scope.track(scope.track(cutter.scale([sx, sy])).translate([q(x), q(y)]));
+      outline = scope.track(outline.subtract(placed));
+    }
+  };
+  round(o.cornerRadiusLeftMm, 0, 1);
+  round(o.cornerRadiusRightMm, L, -1);
+
+  const c = effectiveChamferMm(o.chamferMm, t);
+  if (c <= 0.05) return scope.track(kernel.Manifold.extrude(outline, q(t)));
+
+  let inset = scope.track(outline.offset(-c, 'Miter', 2));
+  // Ends without a bevel keep the full outline there: add a band that reaches the end face.
+  const band = (x0: number, x1: number): void => {
+    const rect = scope.track(
+      kernel.CrossSection.square([q(x1) - q(x0), q(D) - 2 * q(c)]).translate([q(x0), q(c)]),
     );
-    out.push(extrudeAlongY(kernel, scope, p, -ov, depthMm + ov));
+    inset = scope.track(inset.add(rect));
+  };
+  if (!o.bevelLeft) band(0, c + 0.5);
+  if (!o.bevelRight) band(L - c - 0.5, L);
+  const points: Array<[number, number, number]> = [];
+  for (const contour of inset.toPolygons())
+    for (const [x, y] of contour) points.push([q(x), q(y), 0]);
+  for (const contour of outline.toPolygons()) {
+    for (const [x, y] of contour) {
+      points.push([q(x), q(y), q(c)]);
+      points.push([q(x), q(y), q(t)]);
+    }
   }
-  return out;
+  return scope.track(kernel.Manifold.hull(points));
 }

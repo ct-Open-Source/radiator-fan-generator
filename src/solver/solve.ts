@@ -258,8 +258,8 @@ export function solve(config: GeneratorConfig): Solution {
 
   // ---- compatibility of every fan size ------------------------------------------------
   const fanOptions: FanOption[] = config.fans.custom.enabled
-    ? [evaluateFan(config, fan, true, cell.widthMm)]
-    : FAN_CATALOG.map((f) => evaluateFan(config, f, false, cell.widthMm));
+    ? [evaluateFan(config, fan, true, cell.reserveMm)]
+    : FAN_CATALOG.map((f) => evaluateFan(config, f, false, cell.reserveMm));
   const selected = fanOptions.find((o) =>
     config.fans.custom.enabled ? o.custom : o.sizeMm === fan.sizeMm,
   )!;
@@ -494,7 +494,7 @@ export function solve(config: GeneratorConfig): Solution {
     const outcome = solveLayout({
       coverageWidthMm: config.radiator.coverageWidthMm,
       fanSizeMm: fan.sizeMm,
-      cellWidthMm: cell.widthMm,
+      cellWidthMm: cell.reserveMm,
       maxModuleLengthMm: maxModuleLengthMm(config),
       population: {
         mode: config.fans.populationMode,

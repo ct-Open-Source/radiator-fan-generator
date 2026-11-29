@@ -34,6 +34,18 @@ export const NUMERICAL = {
   stlVertexQuantumMm: 1e-4,
 } as const;
 
+/**
+ * Design rules (mechanical constraints that are not user parameters).
+ */
+export const DESIGN_RULES = {
+  /**
+   * Every mounting cell keeps at least this much plate between itself and the module end (and the
+   * neighbouring fan). A boss face closer than this to an end face is a sliver-thin wall that is
+   * neither printable nor representable as a clean mesh.
+   */
+  siteEndMarginMm: 0.8,
+} as const;
+
 /** Input bounds. Documented in docs/PARAMETERS.md. */
 export const LIMITS = {
   openingDepthMm: { min: 20, max: 300 },

@@ -27,7 +27,7 @@ import {
   upPocketCutter,
   type PocketPlacement,
 } from './features/magnetPocket';
-import { chamferCutters, plateSolid } from './features/plate';
+import { effectiveCornerRadiusMm, plateSolid } from './features/plate';
 import { box } from './features/primitives';
 import type { Kernel, Scope } from './kernel';
 
@@ -60,14 +60,21 @@ export function buildModule(
   const method = config.fanMounting.method;
   const fromTop = screwsEnterFromTop(config);
 
+  // The corner radius must never reach into a mounting cell (see effectiveCornerRadiusMm).
+  const cellLeftEdge = Math.min(L, ...spec.sitesLocalXMm.map((x) => x - cell.widthMm / 2));
+  const cellRightGap = Math.min(L, ...spec.sitesLocalXMm.map((x) => L - (x + cell.widthMm / 2)));
+  const radiusLeft = spec.freeLeft ? effectiveCornerRadiusMm(d.cornerRadiusMm, cellLeftEdge) : 0;
+  const radiusRight = spec.freeRight ? effectiveCornerRadiusMm(d.cornerRadiusMm, cellRightGap) : 0;
   const additive: Manifold[] = [
     plateSolid(kernel, scope, {
       lengthMm: L,
       depthMm: D,
       thicknessMm: t,
-      cornerRadiusMm: d.cornerRadiusMm,
-      freeLeft: spec.freeLeft,
-      freeRight: spec.freeRight,
+      cornerRadiusLeftMm: radiusLeft,
+      cornerRadiusRightMm: radiusRight,
+      chamferMm: d.edgeChamferMm,
+      bevelLeft: spec.freeLeft,
+      bevelRight: spec.freeRight,
     }),
   ];
   const cuts: Manifold[] = [];
@@ -207,7 +214,6 @@ export function buildModule(
     additive.push(...guideRails(kernel, scope, config, spec.plan, t));
   if (config.cable.mode !== 'none')
     cuts.push(...cableSlotCutters(kernel, scope, config, spec.plan, t));
-  cuts.push(...chamferCutters(kernel, scope, L, D, d.edgeChamferMm, spec.freeLeft, spec.freeRight));
 
   // ---- combine -----------------------------------------------------------------------------
   let body = scope.track(Manifold.union(additive));

@@ -1,4 +1,5 @@
 import type { GeneratorConfig } from '../config/types';
+import { DESIGN_RULES } from '../domain/constants';
 import { moduleDepthMm } from './derived';
 
 /**
@@ -44,6 +45,20 @@ export interface MagnetPocketDims {
   columnRadiusMm: number;
 }
 
+/**
+ * Z of the lowest point of a side pocket (module frame): at least a wall above the print bed AND at
+ * least POCKET_PLATE_MARGIN_MM above the plate top. Without the second rule the recess cylinder
+ * would be exactly tangent to the plate's top face whenever wall thickness equals plate thickness
+ * (the default), a pinch that a welded STL cannot represent.
+ */
+export const POCKET_PLATE_MARGIN_MM = 0.4;
+export function pocketBottomZMm(config: GeneratorConfig): number {
+  return Math.max(
+    config.design.wallThicknessMm,
+    config.design.plateThicknessMm + POCKET_PLATE_MARGIN_MM,
+  );
+}
+
 /** Roof apex above the axis, as a multiple of the radius (sqrt(2) for a 45 degree teardrop). */
 export function roofFactor(teardrop: boolean): number {
   return teardrop ? Math.SQRT2 : 1;
@@ -57,7 +72,7 @@ export function computeMagnetPocket(config: GeneratorConfig): MagnetPocketDims {
   const coverDiameterMm = pocketDiameterMm + 2 * d.bondingSurfaceWidthMm;
   const recessDiameterMm = coverDiameterMm + d.coverDiametralClearanceMm;
   const recessRadius = recessDiameterMm / 2;
-  const axisZMm = d.wallThicknessMm + recessRadius;
+  const axisZMm = pocketBottomZMm(config) + recessRadius;
   const bossHeightMm = axisZMm + recessRadius * roofFactor(d.teardropPockets) + d.wallThicknessMm;
   return {
     magnetDiameterMm: m.magnetDiameterMm,
@@ -110,10 +125,16 @@ export function computeMagnetLimits(
   const overhead =
     d.magnetPocketDiametralClearanceMm + 2 * d.bondingSurfaceWidthMm + d.coverDiametralClearanceMm;
   const k = roofFactor(d.teardropPockets);
-  // bossHeight = 2*wall + R*(1 + k), R = recess radius
-  const maxR = (config.printer.maxPrintHeightZMm - 2 * d.wallThicknessMm) / (1 + k);
+  // bossHeight = bottomZ + wall + R*(1 + k), R = recess radius
+  const maxR =
+    (config.printer.maxPrintHeightZMm - pocketBottomZMm(config) - d.wallThicknessMm) / (1 + k);
   const byPrintHeight = 2 * maxR - overhead;
-  const byZone = zoneWidthMm / 2 - cellExtraMm - 2 * d.wallThicknessMm - overhead;
+  const byZone =
+    zoneWidthMm / 2 -
+    2 * DESIGN_RULES.siteEndMarginMm -
+    cellExtraMm -
+    2 * d.wallThicknessMm -
+    overhead;
   const maxDiameterMm = Math.max(0, Math.min(byPrintHeight, byZone));
   const limiting: MagnetLimitFactor = !Number.isFinite(maxDiameterMm)
     ? 'none'

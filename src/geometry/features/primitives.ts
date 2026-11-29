@@ -4,6 +4,14 @@ import type { Kernel, Scope } from '../kernel';
 
 /** Small construction helpers. Everything is registered in the caller's Scope. */
 
+/**
+ * Every coordinate that enters the kernel is snapped to a 0.1 micrometre grid. Logically equal
+ * values (17.1 and 13.9 + 3.2 = 17.099999999999998) then become bit-identical, so faces that are
+ * meant to be coplanar really are, instead of differing by 1e-15 and leaving sliver triangles.
+ */
+export const KERNEL_GRID_MM = 1e-4;
+export const q = (v: number): number => Math.round(v / KERNEL_GRID_MM) * KERNEL_GRID_MM;
+
 export function box(
   kernel: Kernel,
   scope: Scope,
@@ -14,8 +22,8 @@ export function box(
   z0: number,
   z1: number,
 ): Manifold {
-  const cube = scope.track(kernel.Manifold.cube([x1 - x0, y1 - y0, z1 - z0]));
-  return scope.track(cube.translate([x0, y0, z0]));
+  const cube = scope.track(kernel.Manifold.cube([q(x1) - q(x0), q(y1) - q(y0), q(z1) - q(z0)]));
+  return scope.track(cube.translate([q(x0), q(y0), q(z0)]));
 }
 
 /** Vertical cylinder from z0 to z1 centred at (x, y). */
@@ -45,9 +53,9 @@ export function extrudeAlongX(
   u0: number,
   u1: number,
 ): Manifold {
-  const solid = scope.track(kernel.Manifold.extrude(profile, u1 - u0));
+  const solid = scope.track(kernel.Manifold.extrude(profile, q(u1) - q(u0)));
   const mapped = scope.track(solid.transform([0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1]));
-  return scope.track(mapped.translate([u0, 0, 0]));
+  return scope.track(mapped.translate([q(u0), 0, 0]));
 }
 
 /**
@@ -61,9 +69,9 @@ export function extrudeAlongY(
   y0: number,
   y1: number,
 ): Manifold {
-  const solid = scope.track(kernel.Manifold.extrude(profile, y1 - y0));
+  const solid = scope.track(kernel.Manifold.extrude(profile, q(y1) - q(y0)));
   const rotated = scope.track(solid.rotate([90, 0, 0]));
-  return scope.track(rotated.translate([0, y1, 0]));
+  return scope.track(rotated.translate([0, q(y1), 0]));
 }
 
 /** Polygon (single contour, any orientation) as a CrossSection. */
@@ -76,7 +84,8 @@ export function polygon(
     const q = points[(i + 1) % points.length]!;
     return sum + (p[0] * q[1] - q[0] * p[1]);
   }, 0);
-  const ccw = area >= 0 ? points : [...points].reverse();
+  const snapped = points.map(([x, y]) => [q(x), q(y)] as [number, number]);
+  const ccw = area >= 0 ? snapped : [...snapped].reverse();
   return scope.track(new kernel.CrossSection([ccw]));
 }
 
@@ -88,15 +97,25 @@ export function prism(
   z0: number,
   z1: number,
 ): Manifold {
-  const solid = scope.track(kernel.Manifold.extrude(polygon(kernel, scope, points), z1 - z0));
-  return scope.track(solid.translate([0, 0, z0]));
+  const solid = scope.track(kernel.Manifold.extrude(polygon(kernel, scope, points), q(z1) - q(z0)));
+  return scope.track(solid.translate([0, 0, q(z0)]));
 }
 
-/** Quarter-round fillet material: square r x r minus a circle, with its corner at the origin. */
+/** Number of chords that approximate the quarter-round root fillet. */
+const FILLET_CHORDS = 4;
+
+/**
+ * Root fillet material with its corner at the origin, bounded by the two faces (u = 0 and v = 0) and
+ * a quarter-circle approximated by FILLET_CHORDS chords. A true arc would be exactly TANGENT to
+ * both faces where it ends; a tangential contact is a pinch that a welded STL cannot represent.
+ * The chord approximation meets each face at 90 / (2 * chords) degrees (11.25 degrees) instead,
+ * which is still a rounded, stress-spreading transition.
+ */
 export function filletCorner(kernel: Kernel, scope: Scope, r: number): CrossSection {
-  const sq = scope.track(kernel.CrossSection.square([r, r]));
-  const circle = scope.track(
-    kernel.CrossSection.circle(r, circularSegmentsForRadius(r)).translate([r, r]),
-  );
-  return scope.track(sq.subtract(circle));
+  const points: Array<[number, number]> = [[0, 0]];
+  for (let k = 0; k <= FILLET_CHORDS; k++) {
+    const phi = ((Math.PI / 2) * k) / FILLET_CHORDS;
+    points.push([r - r * Math.sin(phi), r - r * Math.cos(phi)]);
+  }
+  return polygon(kernel, scope, points);
 }

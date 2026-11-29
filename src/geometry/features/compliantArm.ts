@@ -1,7 +1,7 @@
 import type { Manifold } from 'manifold-3d';
 import { NUMERICAL } from '../../domain/constants';
 import type { Kernel, Scope } from '../kernel';
-import { box, extrudeAlongX, filletCorner, polygon, prism } from './primitives';
+import { box, extrudeAlongX, filletCorner, polygon, prism, q } from './primitives';
 
 /**
  * Compliant arm in a canonical frame (u along the beam, v across it, z up from the print bed):
@@ -38,6 +38,8 @@ export interface ArmSpec {
 
 /** Slit between the beam's free end and the plate. */
 const END_SLIT_MM = 0.8;
+/** The plate window begins this far beyond the post face (the beam overlaps it, so it stays attached). */
+const WINDOW_START_OFFSET_MM = 0.4;
 
 export interface ArmSolids {
   /** Material to ADD after all plate cuts are done. */
@@ -71,13 +73,13 @@ export function buildArm(kernel: Kernel, scope: Scope, s: ArmSpec): ArmSolids {
   if (rf > 0.2) {
     const f = filletCorner(kernel, scope, rf);
     // inner side: corner at (u = pw, v = tr + t), material towards +u, +v
-    const inner = scope.track(Manifold.extrude(f, s.heightMm));
-    parts.push(scope.track(inner.translate([pw, tr + t, 0])));
+    const inner = scope.track(Manifold.extrude(f, q(s.heightMm)));
+    parts.push(scope.track(inner.translate([q(pw), q(tr + t), 0])));
     // outer side: corner at (u = pw, v = tr), material towards +u, -v
     if (s.outerFillet !== false) {
       const fo = scope.track(f.scale([1, -1]));
-      const outer = scope.track(Manifold.extrude(fo, s.heightMm));
-      parts.push(scope.track(outer.translate([pw, tr, 0])));
+      const outer = scope.track(Manifold.extrude(fo, q(s.heightMm)));
+      parts.push(scope.track(outer.translate([q(pw), q(tr), 0])));
     }
   }
 

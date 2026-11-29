@@ -1,6 +1,6 @@
 # ADR-0002: Plate on the fan's outlet side; all features rise from the plate top
 
-Status: accepted (mechanical concept unvalidated) · Date: 2026-11-29
+Status: accepted (mechanical concept unvalidated); the screw part is amended by ADR-0007 · Date: 2026-11-29
 
 ## Context
 

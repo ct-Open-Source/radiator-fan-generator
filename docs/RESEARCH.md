@@ -144,20 +144,25 @@ Nothing here has been confirmed by a physical test. See [VALIDATION.md](VALIDATI
 
 - 45° "teardrop" roofs are common community practice for printing horizontal holes without supports. **Not sourced here.** Implemented as `teardropPockets` (default on); calibration verifies it per printer.
 
-### R-SNAP-001 Snap-fit / compliant elements (Documented, weak)
+### R-SNAP-001 Snap-fit / compliant elements (Documented, weak; now implemented but unvalidated)
 
 - **Finding:** worst-case strain is at the cantilever root (beam theory); allowable strain should be a fraction of elongation at break; cantilevers loaded across layers (Z) should be derated heavily (one source: halve the allowable strain);
   generous root fillets are advised without numbers. A PETG modulus of ~3.5 GPa and a 10–15 % working fraction of elongation at break are quoted by blog/video sources — **not datasheet values**.
 - **Sources:** <https://www.core77.com/posts/65318/how-to-design-snap-fit-components>, <https://www.fictiv.com/articles/how-to-design-snap-fit-components>, <https://hackaday.com/2022/11/11/oh-snap-3d-printing-snapping-parts-without-breakage>.
-- **Implication:** **compliant press-fit mounting is not implemented.** The suggested 0.75 mm interference / 2 mm travel remain uninvestigated.
+- **Implication:** compliant press fit **and** printed clips are implemented as thin walls that bend **in the XY plane (along the layers)**, with a tension-side root fillet; the spec's 0.75 mm interference and 2 mm travel are the defaults. Strain and force are beam-theory **estimates** with an assumed 1500 MPa modulus and a 2 % strain guideline — **not measured, not datasheet values**. Nothing in this entry is a validated recommendation.
 - **Confidence:** low.
+
+### R-MESH-001 Pinches in boolean results (Verified in this repository)
+
+- **Finding:** a Manifold result can be a valid manifold while two surface sheets touch along an edge or at a point; after STL welding that appears as degenerate triangles or non-manifold edges. Found by a property-based test; nine classes fixed (GEOMETRY.md §7, ADR-0009). Source: this repository's tests; not a statement about Manifold's documented guarantees.
+- **Implication:** design rules + strict validation. **Confidence:** high for the observed classes; **uncertainty:** further classes may exist.
 
 ## Licensing
 
 ### R-LIC-001 Organization conventions (Documented, incomplete)
 
 - The c't Open Source GitHub organization (<https://github.com/ct-open-source>) hosts ~65 repositories; the only license found was **CC BY-SA 4.0** for the info-graphics repository.
-  Licenses of other repositories were not confirmed. **No license file has been added** — see [README](../README.md#license) and [HANDOVER.md](../HANDOVER.md).
+  Licenses of other repositories were not confirmed. **Decision:** the repository is licensed under **Apache-2.0**, generated models are the user's output ([ADR-0006](adr/0006-no-license-assigned.md)).
 
 ## Open questions
 

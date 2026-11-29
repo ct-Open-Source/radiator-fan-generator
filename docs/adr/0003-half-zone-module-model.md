@@ -1,6 +1,6 @@
 # ADR-0003: Even pitch with spacer zones split in halves
 
-Status: accepted · Date: 2026-11-29
+Status: accepted; generalized by ADR-0008 · Date: 2026-11-29
 
 ## Decision
 

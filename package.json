@@ -1,6 +1,6 @@
 {
   "name": "radiator-fan-generator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Browser-based generator for 3D-printable radiator fan mounting systems",
   "type": "module",

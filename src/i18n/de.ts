@@ -393,6 +393,32 @@ export const de: Messages = {
   'summary.fansFuture': 'Vorbereitete Positionen',
   'diag.layout.noModuleCut':
     'Die Lüfter lassen sich nicht in Module aufteilen, die auf Ihren Drucker passen: Ein Plattenabschnitt zwischen möglichen Schnittstellen ist länger als {limit} mm. Verwenden Sie ein größeres Druckbett, weniger Lüfter oder einen anderen Abstand.',
+  'diagram.place.title': 'Lüfterposition: unter der Platte oder zwischen den Magneten',
+  'diagram.place.desc':
+    'Zwei Seitenansichten entlang des Heizkörpers. Links: Der Lüfter hängt unter der Platte, der Magnetdom ragt darüber, Lüfter- und Domhöhe addieren sich. Rechts: Der Lüfter steht auf der Platte zwischen den Magnetdomen, sodass nur das Höhere von beiden die Höhe bestimmt.',
+  'diagram.place.under': 'Unter der Platte',
+  'diagram.place.inline': 'Zwischen den Magneten',
+  'diagram.place.plate': 'Platte',
+  'diagram.place.boss': 'Magnetdom',
+  'diagram.place.fan': 'Lüfter',
+  'diagram.place.total': 'Gesamthöhe',
+  'diagram.arm.title': 'Klemm-Federarm (Draufsicht)',
+  'diagram.arm.desc':
+    'Eine dünne Wand biegt sich in der Ebene der gedruckten Schichten. Sie ist nur am Wurzelpfosten mit der Platte verbunden, durch ein Fenster freigeschnitten und trägt ein Kontaktpad, das um die Vorspannung über die Heizkörperwand hinausragt. Hinter dem Arm lässt das Fenster Platz für den Federweg.',
+  'diagram.arm.wall': 'Heizkörperwand',
+  'diagram.arm.post': 'Wurzelpfosten (Rundung)',
+  'diagram.arm.beam': 'Federarm',
+  'diagram.arm.pad': 'Kontaktpad',
+  'diagram.arm.preload': 'Vorspannung',
+  'diagram.arm.travel': 'Federweg (Fenster)',
+  'diagram.arm.plate': 'Platte',
+  'diagram.dove.title': 'Schwalbenschwanz-Modulverbinder (Draufsicht)',
+  'diagram.dove.desc':
+    'Das rechte Ende eines Moduls trägt einen Zapfen, der zur Spitze hin breiter wird. Das nächste Modul hat eine passende Aufnahme mit Spiel auf jeder Seite und zusätzlicher Tiefe entlang des Heizkörpers für die Wärmeausdehnung. Die Module werden durch Aufsetzen von oben verbunden.',
+  'diagram.dove.tab': 'Zapfen',
+  'diagram.dove.socket': 'Aufnahme',
+  'diagram.dove.clearance': 'Spiel',
+  'diagram.dove.gap': 'Dehnungsspalt',
   'zip.readme': 'README',
 
   'diagram.title': 'So wird gemessen',

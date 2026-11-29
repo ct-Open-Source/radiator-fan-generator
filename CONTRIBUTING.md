@@ -11,8 +11,12 @@ Node ≥ 22.12 (see `.nvmrc`), then `npm ci`, `npx playwright install`.
 1. Branch from the latest development branch; **never push to `main` directly** and never force-push.
 2. Small commits, [Conventional Commits](https://www.conventionalcommits.org/) in English (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `ci:`).
 3. Before opening a PR: `npm run format:check && npm run lint && npm run typecheck && npm test && npm run test:e2e`.
-4. Every bug fix gets a regression test. Prefer geometric invariants (dimensions measured from the mesh, STL validity) over mesh hashes.
+4. Every bug fix gets a regression test. Prefer geometric invariants (dimensions measured from the mesh, STL validity) over mesh hashes. **Geometry changes** also need the property test with fresh seeds (`PROP_SEED=7 PROP_RUNS=120 npx vitest run tests/geometry/property.test.ts`) — see ADR-0009.
 5. Update the docs you touched, `CHANGELOG.md` (user-visible changes), `docs/REQUIREMENTS.md` (status/tests) and `HANDOVER.md` (after milestones).
+
+## License
+
+Contributions are accepted under the repository license, **Apache-2.0** (section 5 of the license; see `LICENSE`).
 
 ## Code conventions
 

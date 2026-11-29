@@ -251,6 +251,166 @@ export function MeasurementDiagrams({ language }: { language: Language }) {
           Y →
         </text>
       </Figure>
+
+      <Figure
+        titleKey="diagram.place.title"
+        descKey="diagram.place.desc"
+        language={language}
+        viewBox="0 0 360 190"
+      >
+        {/* under the plate */}
+        <text x="80" y="14" textAnchor="middle" fill={C.text} fontWeight="700">
+          {t('diagram.place.under')}
+        </text>
+        <rect x="20" y="78" width="120" height="8" fill={C.module} stroke={C.text} />
+        <rect x="26" y="26" width="22" height="52" fill={C.module} stroke={C.text} />
+        <rect x="112" y="26" width="22" height="52" fill={C.module} stroke={C.text} />
+        <rect
+          x="52"
+          y="86"
+          width="56"
+          height="64"
+          fill={C.fan}
+          fillOpacity="0.45"
+          stroke={C.panel}
+          strokeDasharray="4 3"
+        />
+        <text x="80" y="122" textAnchor="middle" fill={C.text}>
+          {t('diagram.place.fan')}
+        </text>
+        <Arrow x1={150} y1={26} x2={150} y2={150} color={C.z} />
+        <text x="80" y="170" textAnchor="middle" fill={C.z} fontWeight="700" fontSize="8.5">
+          {t('diagram.place.total')} = {t('diagram.place.fan')} + {t('diagram.place.boss')}
+        </text>
+        {/* between the magnets */}
+        <text x="270" y="14" textAnchor="middle" fill={C.text} fontWeight="700">
+          {t('diagram.place.inline')}
+        </text>
+        <rect x="200" y="142" width="140" height="8" fill={C.module} stroke={C.text} />
+        <rect x="206" y="90" width="22" height="52" fill={C.module} stroke={C.text} />
+        <rect x="312" y="90" width="22" height="52" fill={C.module} stroke={C.text} />
+        <rect
+          x="232"
+          y="78"
+          width="76"
+          height="64"
+          fill={C.fan}
+          fillOpacity="0.45"
+          stroke={C.panel}
+          strokeDasharray="4 3"
+        />
+        <text x="270" y="116" textAnchor="middle" fill={C.text}>
+          {t('diagram.place.fan')}
+        </text>
+        <Arrow x1={348} y1={78} x2={348} y2={150} color={C.z} />
+        <text x="270" y="170" textAnchor="middle" fill={C.z} fontWeight="700" fontSize="8.5">
+          {t('diagram.place.total')} = max({t('diagram.place.fan')}, {t('diagram.place.boss')})
+        </text>
+        <text x="20" y="104" fill={C.text} fontSize="9">
+          {t('diagram.place.boss')}
+        </text>
+        <text x="336" y="160" textAnchor="end" fill={C.text} fontSize="9">
+          {t('diagram.place.plate')}
+        </text>
+      </Figure>
+
+      <Figure
+        titleKey="diagram.arm.title"
+        descKey="diagram.arm.desc"
+        language={language}
+        viewBox="0 0 360 190"
+      >
+        <rect
+          x="10"
+          y="10"
+          width="340"
+          height="14"
+          fill={C.panelFill}
+          stroke={C.panel}
+          strokeWidth="2"
+        />
+        <text x="180" y="21" textAnchor="middle" fill={C.text} fontSize="10">
+          {t('diagram.arm.wall')}
+        </text>
+        {/* plate with window */}
+        <path
+          d="M30 40 H330 V170 H30 Z M110 40 V100 H300 V40 Z"
+          fill={C.module}
+          fillOpacity="0.25"
+          stroke={C.module}
+          fillRule="evenodd"
+        />
+        <text x="60" y="150" fill={C.text} fontSize="10">
+          {t('diagram.arm.plate')}
+        </text>
+        {/* post */}
+        <rect x="70" y="40" width="40" height="60" fill={C.module} stroke={C.text} />
+        <text x="90" y="118" textAnchor="middle" fill={C.text} fontSize="10">
+          {t('diagram.arm.post')}
+        </text>
+        {/* beam */}
+        <rect x="110" y="56" width="190" height="10" fill={C.module} stroke={C.text} />
+        <text x="200" y="52" textAnchor="middle" fill={C.text} fontSize="10">
+          {t('diagram.arm.beam')}
+        </text>
+        {/* pad protruding beyond the wall plane */}
+        <rect x="244" y="22" width="56" height="44" fill={C.module} stroke={C.text} />
+        <text x="300" y="84" textAnchor="end" fill={C.text} fontSize="10">
+          {t('diagram.arm.pad')}
+        </text>
+        <Arrow x1={330} y1={10} x2={330} y2={22} color={C.y} />
+        <text x="326" y="40" textAnchor="end" fill={C.y} fontSize="9" fontWeight="700">
+          {t('diagram.arm.preload')}
+        </text>
+        {/* travel */}
+        <Arrow x1={160} y1={68} x2={160} y2={100} color={C.z} />
+        <text x="166" y="116" fill={C.z} fontSize="10" fontWeight="700">
+          {t('diagram.arm.travel')}
+        </text>
+        <text x="8" y="186" fill={C.x}>
+          X →
+        </text>
+        <text x="30" y="186" fill={C.y}>
+          Y ↓
+        </text>
+      </Figure>
+
+      <Figure
+        titleKey="diagram.dove.title"
+        descKey="diagram.dove.desc"
+        language={language}
+        viewBox="0 0 360 150"
+      >
+        <rect
+          x="10"
+          y="30"
+          width="150"
+          height="90"
+          fill={C.module}
+          fillOpacity="0.3"
+          stroke={C.module}
+        />
+        <polygon points="160,60 200,50 200,100 160,90" fill={C.module} stroke={C.text} />
+        <text x="180" y="44" textAnchor="middle" fill={C.text} fontSize="10">
+          {t('diagram.dove.tab')}
+        </text>
+        <path
+          d="M205 30 H350 V120 H205 V92 L240 100 V50 L205 58 Z"
+          fill={C.module}
+          fillOpacity="0.3"
+          stroke={C.module}
+        />
+        <text x="290" y="82" textAnchor="middle" fill={C.text} fontSize="10">
+          {t('diagram.dove.socket')}
+        </text>
+        <Arrow x1={200} y1={138} x2={240} y2={138} color={C.x} />
+        <text x="220" y="132" textAnchor="middle" fill={C.x} fontSize="9" fontWeight="700">
+          {t('diagram.dove.gap')}
+        </text>
+        <text x="8" y="14" fill={C.x}>
+          X →
+        </text>
+      </Figure>
     </div>
   );
 }

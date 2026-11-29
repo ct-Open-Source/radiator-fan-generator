@@ -388,6 +388,32 @@ export const en = {
   'summary.fansFuture': 'Prepared positions',
   'diag.layout.noModuleCut':
     'The fans cannot be split into modules that fit your printer: one stretch of plate between possible cut points is longer than {limit} mm. Use a larger build plate, fewer fans or a different spacing.',
+  'diagram.place.title': 'Fan position: below the plate or between the magnets',
+  'diagram.place.desc':
+    'Two side views along the radiator. Left: the fan hangs below the plate and the magnet boss rises above it, so fan and boss heights add up. Right: the fan stands on the plate between the magnet bosses, so only the taller of the two sets the height.',
+  'diagram.place.under': 'Below the plate',
+  'diagram.place.inline': 'Between the magnets',
+  'diagram.place.plate': 'Plate',
+  'diagram.place.boss': 'Magnet boss',
+  'diagram.place.fan': 'Fan',
+  'diagram.place.total': 'Total height',
+  'diagram.arm.title': 'Press-fit spring arm (top view)',
+  'diagram.arm.desc':
+    'A thin wall bends in the plane of the print layers. It is fixed to the plate only at the root post, cut free by a window, and carries a contact pad that protrudes past the radiator wall by the preload. Behind the arm the window leaves room for the travel.',
+  'diagram.arm.wall': 'Radiator wall',
+  'diagram.arm.post': 'Root post (fillet)',
+  'diagram.arm.beam': 'Spring arm',
+  'diagram.arm.pad': 'Contact pad',
+  'diagram.arm.preload': 'Preload',
+  'diagram.arm.travel': 'Travel (window)',
+  'diagram.arm.plate': 'Plate',
+  'diagram.dove.title': 'Dovetail module connector (top view)',
+  'diagram.dove.desc':
+    'The right end of one module carries a tab that widens towards its tip. The next module has a matching socket with clearance on each side and extra depth along the radiator for thermal expansion. Modules are joined by lowering one onto the other.',
+  'diagram.dove.tab': 'Tab',
+  'diagram.dove.socket': 'Socket',
+  'diagram.dove.clearance': 'Clearance',
+  'diagram.dove.gap': 'Expansion gap',
   'zip.readme': 'README',
 
   'diagram.title': 'How to measure',

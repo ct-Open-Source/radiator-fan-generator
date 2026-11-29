@@ -105,3 +105,76 @@ describe('package export (REQ-EXP-003, REQ-EXP-005)', () => {
     );
   });
 });
+
+describe('BOM and instructions follow the configuration (REQ-EXP-005)', () => {
+  it('screws: countersunk screw line with head, length and reach into the fan; wording depends on the fan position', async () => {
+    const under = await input('en');
+    const bom = buildBomText(under);
+    expect(bom).toMatch(/countersunk fan screw, head diameter 5 mm/);
+    expect(bom).toMatch(/overall length 8 mm incl\. head/);
+    expect(bom).toMatch(/about 5\.6 mm reach into the fan/);
+    expect(buildInstructionsHtml(under)).toMatch(/from the top of the plate/);
+    const inline = await input('en', (c) => (c.fans.placement = 'inline'));
+    expect(buildInstructionsHtml(inline)).toMatch(/UNDERSIDE of the plate/);
+  });
+
+  it('rubber and clips list their own hardware instead of screws', async () => {
+    const rubber = buildBomText(await input('en', (c) => (c.fanMounting.method = 'rubber')));
+    expect(rubber).toMatch(/rubber fan mounting pin/);
+    expect(rubber).not.toMatch(/countersunk/);
+    const clipInput = await input('en', (c) => {
+      c.fanMounting.method = 'clips';
+      c.fans.placement = 'inline';
+    });
+    expect(buildBomText(clipInput)).toMatch(/held by printed clips/);
+    expect(buildInstructionsHtml(clipInput)).toMatch(/snap over the frame/);
+  });
+
+  it('press fit: no magnets or adhesive, spring force estimate labelled as not measured', async () => {
+    const press = await input('en', (c) => (c.attachment.method = 'press-fit'));
+    const bom = buildBomText(press);
+    expect(bom).not.toMatch(/neodymium/);
+    expect(bom).not.toMatch(/cyanoacrylate/);
+    const html = buildInstructionsHtml(press);
+    expect(html).toMatch(/spring arms/);
+    expect(html).toMatch(/not measured/);
+    expect(html).not.toMatch(/Insert one magnet/);
+  });
+
+  it('height hint, connectors, cable and prepared positions show up in the instructions', async () => {
+    const html = buildInstructionsHtml(
+      await input('en', (c) => {
+        c.radiator.availableHeightMm = 30;
+        c.connectors.enabled = true;
+        c.radiator.coverageWidthMm = 600;
+        c.cable.mode = 'guide';
+        c.fans.populationMode = 'count';
+        c.fans.count = 1;
+        c.fans.emptySlots = 'future';
+      }),
+    );
+    expect(html).toMatch(/will likely stick out above or below the radiator/);
+    expect(html).toMatch(/dovetail tab/);
+    expect(html).toMatch(/cable guide/);
+    expect(html).toMatch(/blanking plugs/);
+  });
+
+  it('German instructions carry the same adaptive content', async () => {
+    const html = buildInstructionsHtml(await input('de', (c) => (c.fans.placement = 'inline')));
+    expect(html).toContain('UNTERSEITE der Platte');
+    expect(html).not.toMatch(/\{\w+\}/);
+  });
+
+  it('the ZIP lists the plug, sensor holder and every calibration part that applies', async () => {
+    const inp = await input('en', (c) => {
+      c.accessories.sensorHolder = true;
+      c.fans.populationMode = 'count';
+      c.fans.count = 1;
+      c.fans.emptySlots = 'future';
+    });
+    const names = Object.keys(unzipSync(buildZip(inp)));
+    expect(names.some((n) => n.startsWith('stl/blanking-plug'))).toBe(true);
+    expect(names.some((n) => n.startsWith('stl/sensor-holder'))).toBe(true);
+    expect(names).toContain('calibration/calibration-fastener-hole.stl');
+  });
+});

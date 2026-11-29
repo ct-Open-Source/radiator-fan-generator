@@ -38,7 +38,9 @@ Do **not** run `prettier --write .` without the `.prettierignore` (it excludes `
 - **Never claim physical validation that has not happened.** Update [docs/VALIDATION.md](docs/VALIDATION.md) honestly. Unvalidated mechanics are "experimental".
 - Do not add features that are placeholders. Unimplemented options must not appear in the UI or schema.
 - Determinism: no unseeded randomness, stable ordering, no timestamps in outputs.
-- Do not add runtime dependencies, CDNs, telemetry or a license without maintainer approval. Document deviations in an ADR.
+- Do not add runtime dependencies, CDNs or telemetry without maintainer approval. The repository is Apache-2.0 (ADR-0006); keep new files compatible. Document deviations in an ADR.
+- **Geometry changes**: never let a feature edge end exactly on another feature's face or vertex (ADR-0009, GEOMETRY.md §7). After any change to `src/geometry`, run `PROP_SEED=7 PROP_RUNS=120 npx vitest run tests/geometry/property.test.ts` (try 2–3 seeds) in addition to the normal suite. Never weaken `validateStl.ts` to make a part pass.
+- The screws go from the mount into the fan (ADR-0007); the available height is only a hint; `inline` placement is the "fans between the magnets" option.
 
 ## Workflow
 

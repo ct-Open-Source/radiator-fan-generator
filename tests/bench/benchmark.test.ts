@@ -13,9 +13,19 @@ import { solve } from '../../src/solver/solve';
  */
 const cases: Array<[string, (c: GeneratorConfig) => void]> = [
   [
-    'small: 1 fan, 120 mm wide',
+    'feature-rich: 600 mm, magnets + springs, inline, connectors, cable guide',
     (c) => {
-      c.radiator.coverageWidthMm = 120;
+      c.attachment.method = 'magnet-side-press-fit';
+      c.fans.placement = 'inline';
+      c.connectors.enabled = true;
+      c.cable.mode = 'guide';
+      c.accessories.sensorHolder = true;
+    },
+  ],
+  [
+    'small: 1 fan, 130 mm wide',
+    (c) => {
+      c.radiator.coverageWidthMm = 130;
     },
   ],
   ['medium: default (600 mm, 80 mm fans)', () => {}],

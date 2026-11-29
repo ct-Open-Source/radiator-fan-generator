@@ -54,6 +54,10 @@ WASM objects are tracked in a `Scope` and released in `finally` (`withScope`). O
 that RSS stays bounded over 40 generations. Three.js geometries/materials are disposed on every content change and on unmount.
 Rendering is on demand (no animation loop).
 
+## Mesh robustness
+
+Boolean results can be valid for the kernel but unrepresentable as a welded STL (pinches). Therefore: coordinates are snapped (layout 1 µm, kernel inputs 0.1 µm); design rules keep features from ending on each other (GEOMETRY.md §7); each solid is simplified and collinear zero-area triangles are removed by edge flips; and the independent validator re-checks the serialized bytes. `tests/geometry/property.test.ts` feeds arbitrary non-round configurations through the whole pipeline.
+
 ## Determinism
 
 No randomness. Parts are generated in `partKey` order; layout tie-breaks are documented (extra fan to lowest-X modules); STL headers have no timestamp;
@@ -67,4 +71,4 @@ Share links live in the URL fragment (never sent to servers). CI has read-only p
 
 ## Decisions
 
-See `docs/adr/`: 0001 stack, 0002 plate on the outlet side with upward features, 0003 half-zone module model, 0004 supersession, 0005 independent STL validation, 0006 no license assigned.
+See `docs/adr/`: 0001 stack, 0002 plate with upward features, 0003 module model (generalized by 0008), 0004 supersession, 0005 independent STL validation, 0006 license (Apache-2.0), 0007 screws from the mount and fan placement, 0008 slots/intervals/cells layout, 0009 mesh robustness rules.

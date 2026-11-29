@@ -33,19 +33,19 @@ Nothing here has been confirmed by a physical test. See [VALIDATION.md](VALIDATI
 
 ### R-SW-002 Selected versions and licenses (Documented via `npm view`)
 
-| Package | Version | License |
-|---|---|---|
-| manifold-3d | 3.5.5 | Apache-2.0 |
-| three | 0.187.0 | MIT |
-| vite | 8.4.0 | MIT |
-| react / react-dom | 19.3.1 | MIT |
-| typescript | 6.0.3 (see R-SW-003) | Apache-2.0 |
-| vitest | 5.1.2 | MIT |
-| fast-check | 4.11.0 | MIT |
-| @playwright/test | 1.65.1 | Apache-2.0 |
-| @axe-core/playwright (dev) | 4.14.1 | **MPL-2.0** (file-level copyleft; dev-only, not shipped) |
-| fflate | 0.8.3 | MIT |
-| eslint / typescript-eslint / prettier | 10.16.0 / 8.74.0 / 3.10.1 | MIT |
+| Package                               | Version                   | License                                                  |
+| ------------------------------------- | ------------------------- | -------------------------------------------------------- |
+| manifold-3d                           | 3.5.5                     | Apache-2.0                                               |
+| three                                 | 0.187.0                   | MIT                                                      |
+| vite                                  | 8.4.0                     | MIT                                                      |
+| react / react-dom                     | 19.3.1                    | MIT                                                      |
+| typescript                            | 6.0.3 (see R-SW-003)      | Apache-2.0                                               |
+| vitest                                | 5.1.2                     | MIT                                                      |
+| fast-check                            | 4.11.0                    | MIT                                                      |
+| @playwright/test                      | 1.65.1                    | Apache-2.0                                               |
+| @axe-core/playwright (dev)            | 4.14.1                    | **MPL-2.0** (file-level copyleft; dev-only, not shipped) |
+| fflate                                | 0.8.3                     | MIT                                                      |
+| eslint / typescript-eslint / prettier | 10.16.0 / 8.74.0 / 3.10.1 | MIT                                                      |
 
 - **Implication:** all runtime dependencies are permissive. `npm audit` reported 0 vulnerabilities at install time.
 - **Confidence:** high (registry data). Transitive licenses were **not** audited.

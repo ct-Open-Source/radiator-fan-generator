@@ -91,12 +91,9 @@ test('changing the radiator depth recalculates compatibility and suggests an alt
   await expect(page.getByText(/compatible alternative is the \d+ mm fan/)).toBeVisible();
   await page.getByRole('button', { name: 'Apply' }).click();
   await ready(page);
-  await expect(page.locator('#fan-size-60'))
-    .toBeChecked()
-    .catch(async () => {
-      // the suggested size is the largest compatible; just assert something compatible is selected
-      await expect(page.locator('input[name="fan-size"]:checked')).toHaveCount(1);
-    });
+  // opening depth 60 mm -> module depth 59 mm -> the largest compatible fan is 50 mm
+  await expect(page.locator('#fan-size-50')).toBeChecked({ timeout: 5000 });
+  await expect(page.locator('#fan-size-80')).not.toBeChecked();
 });
 
 test('language switch translates the interface and uses decimal commas', async ({ page }) => {

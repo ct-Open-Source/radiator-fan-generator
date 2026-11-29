@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { ConfigForm } from './components/ConfigForm';
 import { DiagnosticList } from './components/DiagnosticList';
 import { DownloadPanel } from './components/DownloadPanel';
 import { SummaryPanel } from './components/SummaryPanel';
 import { Toolbar } from './components/Toolbar';
-import { ViewerPanel } from './components/ViewerPanel';
+// The 3D viewer (Three.js, ~0.7 MB) is loaded on demand so the form is interactive sooner.
+const ViewerPanel = lazy(() =>
+  import('./components/ViewerPanel').then((m) => ({ default: m.ViewerPanel })),
+);
 import type { Diagnostic } from './domain/diagnostics';
 import { translate, type MessageKey } from './i18n';
 import { solve } from './solver/solve';
@@ -106,14 +109,16 @@ export function App() {
           <p className="status" role="status" aria-live="polite" data-testid="status">
             {statusText}
           </p>
-          <ViewerPanel
-            result={generation.result}
-            stale={stale || hasValidationErrors}
-            language={language}
-            selectedModule={selectedModule}
-            onSelectModule={setSelectedModule}
-            onUnavailable={setViewerReason}
-          />
+          <Suspense fallback={<p className="hint">{t('status.generating')}</p>}>
+            <ViewerPanel
+              result={generation.result}
+              stale={stale || hasValidationErrors}
+              language={language}
+              selectedModule={selectedModule}
+              onSelectModule={setSelectedModule}
+              onUnavailable={setViewerReason}
+            />
+          </Suspense>
           <DiagnosticList
             diagnostics={diagnostics}
             language={language}

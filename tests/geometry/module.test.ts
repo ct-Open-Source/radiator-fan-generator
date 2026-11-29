@@ -285,3 +285,48 @@ describe('validator catches real defects (independent check)', () => {
     expect(validateBinaryStl(new Uint8Array(84)).valid).toBe(false);
   });
 });
+
+describe('calibration parts (REQ-CAL-001)', () => {
+  it('generates valid single-shell test parts from the real configuration', async () => {
+    const { result } = await generate(makeConfig());
+    const ids = result.calibration.map((p) => p.id).sort();
+    expect(ids).toEqual([
+      'calibration-cover-recess',
+      'calibration-fit-slice',
+      'calibration-magnet-pocket',
+      'calibration-screw-pilot',
+    ]);
+    expect(result.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+    for (const p of result.calibration) {
+      expect(p.report.problems, p.fileName).toEqual([]);
+      expect(p.report.componentCount).toBe(1);
+      expect(p.bbox.min[2]).toBeCloseTo(0, 4);
+    }
+  });
+
+  it('the pocket test contains the nominal pocket and the +-0.2 mm variants', async () => {
+    const config = makeConfig();
+    const { result, solution } = await generate(config);
+    const part = result.calibration.find((p) => p.id === 'calibration-magnet-pocket')!;
+    const pocket = solution.pocket;
+    // cell width follows the widest variant (+0.2 mm clearance) plus a 2 mm gap
+    const cell = pocket.bossWidthMm + 0.2 + 2;
+    // Third pocket (index 2) is nominal: width at the axis height equals the nominal pocket diameter.
+    const depthIn = pocket.recessDepthMm + pocket.pocketDepthMm / 2;
+    const xs = rayCross(part.mesh.positions, part.mesh.indices, 0, [0, depthIn, pocket.axisZMm]);
+    const center = cell * 2.5;
+    expect(xs.some((x) => Math.abs(x - (center - pocket.pocketDiameterMm / 2)) < TOL)).toBe(true);
+    expect(xs.some((x) => Math.abs(x - (center + pocket.pocketDiameterMm / 2)) < TOL)).toBe(true);
+  });
+
+  it('the fit slice is a slab of the real module spanning its full depth and height', async () => {
+    const { result, solution } = await generate(makeConfig());
+    const part = result.calibration.find((p) => p.id === 'calibration-fit-slice')!;
+    const depth =
+      solution.config.radiator.openingDepthMm -
+      2 * solution.config.radiator.installClearancePerSideMm;
+    expect(part.bbox.max[1] - part.bbox.min[1]).toBeCloseTo(depth, 2);
+    expect(part.bbox.max[2]).toBeCloseTo(solution.moduleHeightMm, 2);
+    expect(part.bbox.max[0] - part.bbox.min[0]).toBeCloseTo(solution.layout!.zoneWidthMm / 2, 2);
+  });
+});

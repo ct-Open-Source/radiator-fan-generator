@@ -234,4 +234,55 @@ export const de: Messages = {
     'Das Kalibrierteil {feature} wurde übersprungen, weil es nicht erzeugt oder geprüft werden konnte.',
 
   'zip.readme': 'README',
+
+  'bom.title': 'Stückliste',
+  'bom.generatedBy': 'Erzeugt von {generator}',
+  'bom.section.purchased': 'Zu kaufende Teile',
+  'bom.section.printed': 'Zu druckende Teile',
+  'bom.section.calibration': 'Kalibrierteile (zuerst drucken, optional)',
+  'bom.section.consumables': 'Verbrauchsmaterial',
+  'bom.section.estimates': 'Schätzwerte',
+  'bom.fans': '{count}× PC-Lüfter {size} × {size} × {thickness} mm',
+  'bom.magnets': '{count}× Neodym-Scheibenmagnet, Durchmesser {d} mm × Dicke {t} mm',
+  'bom.screws':
+    '{count}× selbstschneidende Lüfterschraube, Gewindedurchmesser ca. {dia} mm, Länge ca. {len} mm (Vorloch {pilot} mm)',
+  'bom.adhesive':
+    'Für Ihren Kunststoff geeigneter Kleber (z. B. Cyanacrylat) für die Abdeckscheiben',
+  'bom.printedPart': '{count}× {file}',
+  'bom.volume': 'Volumen des Vollkörpermodells aller gedruckten Teile: {volume} cm³',
+  'bom.mass': 'Ungefähre Vollmasse bei {density} g/cm³: {mass} g',
+  'bom.noCoverNote':
+    'Die Abdeckscheiben sind eigene Teile und oben mit ihrer Stückzahl aufgeführt.',
+
+  'instr.title': 'Montageanleitung',
+  'instr.intro':
+    'Diese Anleitung passt zu Ihrer Konfiguration: {fans} × {size}-mm-Lüfter, {modules} Modul(e), {magnets} Magnet(e) mit {d} × {t} mm.',
+  'instr.step1.title': 'Zuerst die Kalibrierteile drucken',
+  'instr.step1.text':
+    'Drucken Sie die Dateien im Ordner calibration. Sie verwenden exakt Ihre Einstellungen. Prüfen Sie, ob der Magnet ohne Kraft in die passende Taschenvariante gleitet, aber seitlich nicht herausfallen kann, ob die Abdeckscheibe bündig in ihrer Aussparung liegt, ob Ihre Schraube im Vorloch ein sauberes Gewinde schneidet und ob das Passstück in die Heizkörperöffnung passt. Die Varianten sind mit 1 bis 5 Punkten markiert. Passt eine andere Variante besser, ändern Sie das Spiel in den erweiterten Einstellungen und erzeugen Sie neu. Ein guter Sitz bestätigt nur die Maße; er belegt weder Haltekraft noch Langzeitsicherheit oder Hitzebeständigkeit.',
+  'instr.step2.title': 'Module und Abdeckscheiben drucken',
+  'instr.step2.text':
+    'Drucken Sie jedes Teil wie exportiert (Platte flach auf dem Druckbett). Die Stückzahlen stehen in der Stückliste. Düsendurchmesser in Ihren Einstellungen: {nozzle} mm. Stützmaterial ist nicht vorgesehen; waagerechte Magnettaschen haben ein 45°-Tropfendach. Verwenden Sie ein für die Heizkörpertemperatur geeignetes Material: PLA wird in der Nähe einer Wärmequelle nicht empfohlen; PETG oder ASA können je nach tatsächlicher Temperatur und Belastung geeignet sein. Prüfen Sie die Oberflächentemperatur Ihres Heizkörpers.',
+  'instr.step2.noTeardrop':
+    'Tropfendächer sind in Ihren Einstellungen ausgeschaltet. Die waagerechten Magnettaschen brauchen dann Stützmaterial oder Brücken, die Ihr Drucker beherrschen muss.',
+  'instr.step3.title': 'Magnete einsetzen',
+  'instr.step3.text':
+    'Setzen Sie je einen Magneten von der Heizkörperseite in jede Tasche. Halten Sie alle Magnete einer Seite gleich ausgerichtet und gehen Sie vorsichtig damit um: Neodym-Magnete können Haut einklemmen und splittern. Halten Sie sie von Elektronik und Herzschrittmachern fern.',
+  'instr.step4.title': 'Abdeckscheiben einkleben',
+  'instr.step4.text':
+    'Tragen Sie etwas Kleber auf die gedruckte Auflage rund um den Magneten auf (Kunststoff auf Kunststoff, nicht auf den Magneten) und drücken Sie die Abdeckscheibe so in die Aussparung, dass sie bündig abschließt. Lassen Sie den Kleber vollständig aushärten. Die Abdeckung hält den Magneten unverlierbar.',
+  'instr.step5.title': 'Lüfter montieren',
+  'instr.step5.text':
+    'Montieren Sie jeden Lüfter unter der Platte, mit dem Luftstrompfeil am Lüfterrahmen in Richtung Platte (Luftstrom nach +Z, im Heizkörper nach oben). Drehen Sie die vier selbstschneidenden Schrauben von der Lüfterseite in die Vorlöcher. Nicht überdrehen. Führen Sie das Kabel auf der gewünschten Seite aus dem Modul.',
+  'instr.step6.title': 'Im Heizkörper montieren',
+  'instr.step6.text':
+    'Setzen Sie die Module von links nach rechts ein, wie in der 3D-Vorschau gezeigt. In dieser Version sind die Module nicht miteinander verbunden; jedes Modul hält sich mit seinen eigenen Magneten. Es werden keine Teile zur Kabelführung erzeugt.',
+  'instr.step7.title': 'Vor dem Vertrauen testen',
+  'instr.step7.text':
+    'Prüfen Sie bei ausgeschalteten Lüftern von Hand, dass jedes Modul fest sitzt und weder rutschen noch fallen kann, auch bei warmem Heizkörper. Die magnetische Haltekraft hängt von Abdeckscheibe, Lack, Stahlgeometrie und Temperatur ab und kann hier nicht berechnet werden. Erwägen Sie eine zusätzliche Sicherung. Lassen Sie keinen Lüfter unbeaufsichtigt laufen, bevor Sie den Einbau geprüft haben.',
+  'instr.step8.title': 'Sicherheitshinweis',
+  'instr.step8.text':
+    'Dieser Generator zertifiziert kein sicherheitsgeprüftes Produkt. Sie sind selbst dafür verantwortlich, Materialeignung, Temperatur und Befestigung für Ihre Installation zu prüfen.',
+  'readme.text':
+    'Paket des Heizkörper-Lüfter-Generators\n\nstl/            druckbare Teile (STL, Einheit: Millimeter)\ncalibration/    kleine Testdrucke (optional, zuerst drucken)\nconfiguration.json   verwendete Einstellungen (in der Web-App wieder importierbar)\nbill-of-materials.txt   was zu kaufen und zu drucken ist\nassembly-instructions.html   im Browser öffnen\n\nSTL-Dateien enthalten keine Einheit; alle Koordinaten sind Millimeter.\nDie Konstruktion ist experimentell und nicht durch physische Tests validiert.\n',
 };

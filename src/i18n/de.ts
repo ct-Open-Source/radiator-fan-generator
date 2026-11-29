@@ -236,6 +236,35 @@ export const de: Messages = {
 
   'zip.readme': 'README',
 
+  'diagram.title': 'So wird gemessen',
+  'diagram.intro':
+    'Messen Sie den lichten INNENRAUM, nicht die Außenmaße des Heizkörpers. Nehmen Sie jeden Wert an der engsten Stelle entlang des Weges, den die Module nehmen, einschließlich Falzkanten, Halterungen und Rohren.',
+  'diagram.cross.title': 'Querschnitt entlang des Heizkörpers (X-Achse)',
+  'diagram.cross.desc':
+    'Zwei senkrechte Heizkörperplatten mit einem Spalt dazwischen. Die Öffnungstiefe ist der lichte waagerechte Abstand zwischen den Platten (Y). Die verfügbare Höhe ist der freie senkrechte Raum (Z). Im Spalt ist ein Modul mit Lüfter unter der Platte und Magneten an beiden Seiten dargestellt.',
+  'diagram.panel': 'Platte',
+  'diagram.opening': 'Öffnungstiefe (Y)',
+  'diagram.height': 'Verfügbare Höhe (Z)',
+  'diagram.narrowest': 'an der engsten Stelle messen',
+  'diagram.fan': 'Lüfter',
+  'diagram.plate': 'Platte',
+  'diagram.magnet': 'Magnet + Abdeckung',
+  'diagram.outside': 'NICHT die Außentiefe des Heizkörpers',
+  'diagram.side.title': 'Seitenansicht entlang des Heizkörpers (Y-Achse)',
+  'diagram.side.desc':
+    'Ein langer Heizkörper mit hervorgehobenem Abschnitt. Die Abdeckungsbreite ist die Länge des Abschnitts, den die Lüftermodule abdecken sollen.',
+  'diagram.coverage': 'Abdeckungsbreite (X)',
+  'diagram.radiatorLength': 'Heizkörper',
+  'diagram.pocket.title': 'Querschnitt der Magnettasche',
+  'diagram.pocket.desc':
+    'Vom Heizkörpermetall nach innen: ein kleiner Luftspalt, die gedruckte Abdeckscheibe, der Neodym-Magnet und die tragende Rückwand. Die Abdeckscheibe sitzt in einer weiteren Aussparung und ist auf eine gedruckte Auflage rund um die Magnetkammer geklebt.',
+  'diagram.pocket.metal': 'Heizkörpermetall',
+  'diagram.pocket.gap': 'Spalt',
+  'diagram.pocket.cover': 'Abdeckscheibe (geklebt, Kunststoff auf Kunststoff)',
+  'diagram.pocket.magnet': 'Magnet',
+  'diagram.pocket.backing': 'Rückwand',
+  'diagram.pocket.ledge': 'Auflage',
+
   'bom.title': 'Stückliste',
   'bom.generatedBy': 'Erzeugt von {generator}',
   'bom.section.purchased': 'Zu kaufende Teile',

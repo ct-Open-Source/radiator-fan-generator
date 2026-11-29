@@ -195,6 +195,11 @@ select {
   align-items: center;
   gap: 0.4rem;
 }
+/* Selects size to their longest option by default and would overflow phone screens. */
+.field select {
+  width: 100%;
+  max-width: 28rem;
+}
 .field input[type='text'] {
   width: 100%;
   max-width: 12rem;
@@ -395,4 +400,21 @@ code {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.diagram {
+  margin: 0 0 1rem;
+}
+.diagram svg {
+  width: 100%;
+  height: auto;
+  max-width: 28rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.diagram figcaption {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.2rem;
 }

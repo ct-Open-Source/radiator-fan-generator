@@ -9,6 +9,7 @@ import {
   type MessageKey,
 } from '../i18n';
 import type { Solution } from '../solver/solve';
+import { MeasurementDiagrams } from './Diagrams';
 import { NumberField } from './NumberField';
 import { Section } from './Section';
 
@@ -82,6 +83,10 @@ export function ConfigForm({ api, language, solution, diagnostics }: Props) {
 
   return (
     <form className="config" onSubmit={(e) => e.preventDefault()} noValidate>
+      <Section title={t('diagram.title')}>
+        <MeasurementDiagrams language={language} />
+      </Section>
+
       <Section title={t('section.radiator')} defaultOpen>
         {num('radiator', 'openingDepthMm', { hint: hintKey('openingDepthMm') })}
         {num('radiator', 'coverageWidthMm', { hint: hintKey('coverageWidthMm') })}

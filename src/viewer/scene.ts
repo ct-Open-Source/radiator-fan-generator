@@ -90,7 +90,9 @@ export class SceneController {
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     canvas.style.touchAction = 'none';
-    canvas.setAttribute('role', 'img');
+    // The labelled container and the text summary describe the model; the canvas itself
+    // is not operable by assistive technology, so it is hidden from it.
+    canvas.setAttribute('aria-hidden', 'true');
     container.appendChild(canvas);
 
     this.perspective.up.set(0, 0, 1);

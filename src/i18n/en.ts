@@ -160,6 +160,7 @@ export const en = {
   'downloads.reason.exportInvalid': 'a generated mesh failed validation',
   'downloads.unitsNote': 'STL files carry no units. All coordinates are millimetres.',
   'downloads.part.module': 'Module',
+  'downloads.part.calibration': 'Calibration part',
   'downloads.part.cover': 'Magnet cover disc',
   'downloads.zipFailed': 'Could not create the ZIP package.',
 

@@ -161,6 +161,7 @@ export const de: Messages = {
   'downloads.reason.exportInvalid': 'ein erzeugtes Netz hat die Prüfung nicht bestanden',
   'downloads.unitsNote': 'STL-Dateien enthalten keine Einheit. Alle Koordinaten sind Millimeter.',
   'downloads.part.module': 'Modul',
+  'downloads.part.calibration': 'Kalibrierteil',
   'downloads.part.cover': 'Magnet-Abdeckscheibe',
   'downloads.zipFailed': 'Das ZIP-Paket konnte nicht erstellt werden.',
 

@@ -20,6 +20,12 @@ export const NUMERICAL = {
   maxChordErrorMm: 0.02,
   minCircularSegments: 16,
   maxCircularSegments: 256,
+  /**
+   * Final clean-up of every solid before meshing: collapses collinear vertices and sub-tolerance
+   * slivers (cusps of fillets, coplanar merged faces) that would otherwise appear as zero-area
+   * triangles or edge-only contacts after STL welding. Geometric change is below this value.
+   */
+  simplifyToleranceMm: 0.005,
   /** Two lengths closer than this are treated as equal in comparisons. */
   lengthEpsilonMm: 1e-6,
   /** Tolerance used by tests when comparing a measured mesh dimension with its design value. */
@@ -42,6 +48,7 @@ export const LIMITS = {
   maxFans: 24,
   maxModules: 24,
   maxMagnetSites: 96,
+  maxObstructions: 8,
   /** Maximum accepted size of an imported configuration file / URL payload, in bytes. */
   maxConfigBytes: 64 * 1024,
 } as const;

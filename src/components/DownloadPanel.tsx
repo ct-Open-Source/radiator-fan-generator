@@ -19,12 +19,8 @@ export function DownloadPanel({ language, result, disabledReason, config }: Prop
   const [zipError, setZipError] = useState(false);
   const disabled = disabledReason !== null || !result || !config;
 
-  const partLabel = (kind: 'module' | 'cover' | 'calibration') =>
-    kind === 'module'
-      ? t('downloads.part.module')
-      : kind === 'cover'
-        ? t('downloads.part.cover')
-        : t('downloads.part.calibration');
+  const partLabel = (kind: ResultMessage['parts'][number]['kind']): string =>
+    t(`downloads.part.${kind}` as MessageKey);
 
   const row = (part: ResultMessage['parts'][number]) => (
     <li key={part.fileName} className="download-row">

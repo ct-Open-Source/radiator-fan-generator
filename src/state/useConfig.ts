@@ -60,6 +60,8 @@ export interface ConfigApi {
     field: K,
     value: GeneratorConfig[S][K],
   ) => void;
+  /** Immutably set a nested value by dotted path, e.g. `compliant.preloadMm` or `radiator.obstructions.0.xStartMm`. */
+  setPath: (path: string, value: unknown) => void;
   replace: (config: GeneratorConfig) => void;
   reset: () => void;
   clearStored: () => boolean;
@@ -82,11 +84,14 @@ export function useConfig(initial: GeneratorConfig): ConfigApi {
   const setField = useCallback<ConfigApi['setField']>((section, field, value) => {
     setDraft((previous) => ({ ...previous, [section]: { ...previous[section], [field]: value } }));
   }, []);
+  const setPath = useCallback<ConfigApi['setPath']>((path, value) => {
+    setDraft((previous) => setIn(previous, path.split('.'), value) as GeneratorConfig);
+  }, []);
   const replace = useCallback((config: GeneratorConfig) => setDraft(config), []);
   const reset = useCallback(() => setDraft(createDefaultConfig()), []);
   const clearStored = useCallback(() => clearStoredConfig(safeStorage()), []);
 
-  return { draft, validated, validation, key, setField, replace, reset, clearStored };
+  return { draft, validated, validation, key, setField, setPath, replace, reset, clearStored };
 }
 
 export function useLanguage(): [Language, (language: Language) => void] {
@@ -111,4 +116,18 @@ export function useLanguage(): [Language, (language: Language) => void] {
     }
   }, []);
   return [language, setLanguage];
+}
+
+/** Immutable nested update. Only used with paths built by our own form code. */
+function setIn(target: unknown, parts: string[], value: unknown): unknown {
+  const [head, ...rest] = parts;
+  if (head === undefined) return value;
+  if (Array.isArray(target)) {
+    const copy = [...target];
+    const index = Number(head);
+    copy[index] = setIn(copy[index], rest, value);
+    return copy;
+  }
+  const obj = (target ?? {}) as Record<string, unknown>;
+  return { ...obj, [head]: setIn(obj[head], rest, value) };
 }

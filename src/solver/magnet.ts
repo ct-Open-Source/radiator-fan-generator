@@ -2,9 +2,9 @@ import type { GeneratorConfig } from '../config/types';
 import { moduleDepthMm } from './derived';
 
 /**
- * Two-stage magnet pocket (side-facing).
+ * Two-stage magnet pocket (side-facing OR upward-facing).
  *
- * Stack, from the radiator wall inward:
+ * Stack, from the radiator metal inward:
  *   radiator metal -> [gap] -> cover disc -> magnet -> structural backing
  *
  *   recess (diameter recessDiameterMm, depth coverThicknessMm)   holds the cover disc, flush
@@ -34,12 +34,14 @@ export interface MagnetPocketDims {
   backingMm: number;
   /** Total depth of the boss along the pocket axis (recess + pocket + backing). */
   bossDepthMm: number;
-  /** Boss extent along X (recess diameter plus a wall on both sides). */
+  /** Boss / column extent perpendicular to the axis (recess diameter plus a wall on both sides). */
   bossWidthMm: number;
-  /** Boss extent along Z in the module frame (from plate underside), including teardrop roof. */
+  /** Side-facing boss extent along Z in the module frame (from plate underside), incl. teardrop roof. */
   bossHeightMm: number;
-  /** Z of the pocket axis in the module frame. */
+  /** Z of the side pocket axis in the module frame. */
   axisZMm: number;
+  /** Outer radius of an upward column around the pocket. */
+  columnRadiusMm: number;
 }
 
 /** Roof apex above the axis, as a multiple of the radius (sqrt(2) for a 45 degree teardrop). */
@@ -73,14 +75,16 @@ export function computeMagnetPocket(config: GeneratorConfig): MagnetPocketDims {
     bossWidthMm: recessDiameterMm + 2 * d.wallThicknessMm,
     bossHeightMm,
     axisZMm,
+    columnRadiusMm: recessRadius + d.wallThicknessMm,
   };
 }
 
-export type MagnetLimitFactor = 'height' | 'zoneWidth' | 'moduleDepth' | 'none';
+export type MagnetLimitFactor = 'printHeight' | 'zoneWidth' | 'none';
 
 export interface MagnetLimits {
-  /** Largest magnet diameter allowed by each constraint (Infinity if unconstrained). */
-  maxDiameterByHeightMm: number;
+  /** Largest diameter that keeps a side boss inside the printer's maximum print height. */
+  maxDiameterByPrintHeightMm: number;
+  /** Largest diameter that fits into half a spacer zone. */
   maxDiameterByZoneMm: number;
   maxDiameterMm: number;
   /** Largest magnet thickness allowed by the module depth. */
@@ -89,32 +93,33 @@ export interface MagnetLimits {
 }
 
 /**
- * Dynamic magnet limits. They depend on each other through the shared
- * configuration, so they are always computed from the current config instead of
- * being stored.
+ * Dynamic magnet limits. They depend on each other through the shared configuration, so they
+ * are always computed from the current config instead of being stored. The available radiator
+ * height does NOT limit magnets (it is only a hint); the printer's maximum print height does.
  *
- * @param maxBossTopZMm  tallest allowed boss, in the module frame (plate underside = 0)
- * @param zoneWidthMm    full spacer-zone width the layout provides (a boss must fit in half of it,
- *                       because modules are joined at zone centres); Infinity if not yet known.
+ * @param zoneWidthMm full spacer-zone width the layout provides (a boss must fit in half of it,
+ *                    because modules are joined at zone centres); Infinity if not yet known.
+ * @param cellExtraMm width of other mechanisms sharing the half-zone (e.g. a spring arm).
  */
 export function computeMagnetLimits(
   config: GeneratorConfig,
-  maxBossTopZMm: number,
   zoneWidthMm: number,
+  cellExtraMm = 0,
 ): MagnetLimits {
   const d = config.design;
-  // diameter overhead: recess diameter = magnet diameter + overhead
   const overhead =
     d.magnetPocketDiametralClearanceMm + 2 * d.bondingSurfaceWidthMm + d.coverDiametralClearanceMm;
   const k = roofFactor(d.teardropPockets);
   // bossHeight = 2*wall + R*(1 + k), R = recess radius
-  const maxRecessRadiusByHeight = (maxBossTopZMm - 2 * d.wallThicknessMm) / (1 + k);
-  const byHeight = 2 * maxRecessRadiusByHeight - overhead;
-  // bossWidth = recess diameter + 2*wall must fit into half a zone
-  const byZone = zoneWidthMm / 2 - 2 * d.wallThicknessMm - overhead;
-  const maxDiameterMm = Math.max(0, Math.min(byHeight, byZone));
-  const limiting: MagnetLimitFactor =
-    maxDiameterMm === byHeight && byHeight <= byZone ? 'height' : 'zoneWidth';
+  const maxR = (config.printer.maxPrintHeightZMm - 2 * d.wallThicknessMm) / (1 + k);
+  const byPrintHeight = 2 * maxR - overhead;
+  const byZone = zoneWidthMm / 2 - cellExtraMm - 2 * d.wallThicknessMm - overhead;
+  const maxDiameterMm = Math.max(0, Math.min(byPrintHeight, byZone));
+  const limiting: MagnetLimitFactor = !Number.isFinite(maxDiameterMm)
+    ? 'none'
+    : byPrintHeight <= byZone
+      ? 'printHeight'
+      : 'zoneWidth';
 
   const depthBudget = moduleDepthMm(config) / 2; // two opposite bosses must not overlap
   const maxThicknessMm = Math.max(
@@ -122,10 +127,10 @@ export function computeMagnetLimits(
     depthBudget - d.coverThicknessMm - d.magnetPocketAxialClearanceMm - d.minBackingThicknessMm,
   );
   return {
-    maxDiameterByHeightMm: byHeight,
+    maxDiameterByPrintHeightMm: byPrintHeight,
     maxDiameterByZoneMm: byZone,
     maxDiameterMm,
     maxThicknessMm,
-    limitingDiameterFactor: Number.isFinite(maxDiameterMm) ? limiting : 'none',
+    limitingDiameterFactor: limiting,
   };
 }

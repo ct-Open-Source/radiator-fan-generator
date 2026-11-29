@@ -151,3 +151,47 @@ export function coverDisc(kernel: Kernel, scope: Scope, dims: MagnetPocketDims):
   const cyl = kernel.Manifold.cylinder(dims.coverThicknessMm, r, r, circularSegmentsForRadius(r));
   return scope.track(cyl);
 }
+
+/** Solid cylindrical column that carries an upward-facing pocket up to the ceiling plane. */
+export function upColumn(
+  kernel: Kernel,
+  scope: Scope,
+  dims: MagnetPocketDims,
+  x: number,
+  y: number,
+  plateThicknessMm: number,
+  topZMm: number,
+): Manifold {
+  const z0 = plateThicknessMm / 2; // share volume with the plate, not just a face
+  const r = dims.columnRadiusMm;
+  const cyl = scope.track(
+    kernel.Manifold.cylinder(topZMm - z0, r, r, circularSegmentsForRadius(r)),
+  );
+  return scope.track(cyl.translate([x, y, z0]));
+}
+
+/** Two-stage pocket cutter for an upward-facing magnet; opens at z = topZMm (the contact plane). */
+export function upPocketCutter(
+  kernel: Kernel,
+  scope: Scope,
+  dims: MagnetPocketDims,
+  x: number,
+  y: number,
+  topZMm: number,
+): Manifold {
+  const ov = NUMERICAL.cutterOvershootMm;
+  const lap = NUMERICAL.unionOverlapMm;
+  const rr = dims.recessDiameterMm / 2;
+  const pr = dims.pocketDiameterMm / 2;
+  const recess = scope.track(
+    kernel.Manifold.cylinder(dims.recessDepthMm + ov, rr, rr, circularSegmentsForRadius(rr)),
+  );
+  const recessAt = scope.track(recess.translate([x, y, topZMm - dims.recessDepthMm]));
+  const pocket = scope.track(
+    kernel.Manifold.cylinder(dims.pocketDepthMm + lap, pr, pr, circularSegmentsForRadius(pr)),
+  );
+  const pocketAt = scope.track(
+    pocket.translate([x, y, topZMm - dims.recessDepthMm - dims.pocketDepthMm]),
+  );
+  return scope.track(kernel.Manifold.union(recessAt, pocketAt));
+}

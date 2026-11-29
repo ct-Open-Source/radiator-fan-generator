@@ -1,4 +1,6 @@
 import { formatNumber, translate, type Language, type MessageKey } from '../i18n';
+import { countParts } from '../solver/counts';
+import { usesMagnets, usesSprings } from '../solver/derived';
 import { summarize } from '../export/package';
 import type { ResultMessage } from '../workers/protocol';
 import type { Solution } from '../solver/solve';
@@ -21,8 +23,10 @@ export function SummaryPanel({ language, solution, result, stale, selectedModule
   const shown = stale ? (result?.solution ?? null) : (solution ?? result?.solution ?? null);
   if (!shown || !shown.layout) return <p className="hint">{t('summary.noResult')}</p>;
   const layout = shown.layout;
+  const config = shown.config;
   const parts = result?.parts ?? [];
   const sums = summarize({ solution: shown, parts });
+  const counts = countParts(config, layout);
   const biggest = parts
     .filter((p) => p.kind === 'module')
     .map(
@@ -36,11 +40,13 @@ export function SummaryPanel({ language, solution, result, stale, selectedModule
     .sort((a, b) => b[0] - a[0])[0];
   const selected =
     selectedModule !== null ? layout.modules.find((m) => m.index === selectedModule) : undefined;
+  const hint = shown.heightHint;
   const rows: Array<[string, string]> = [
     [t('summary.fanCount'), String(layout.fanCount)],
     [t('summary.maxFans'), String(layout.maxFanCount)],
+    [t('summary.placement'), t(`summary.placement.${config.fans.placement}` as MessageKey)],
     [t('summary.pitch'), `${n(layout.pitchMm)} ${t('unit.mm')}`],
-    [t('summary.zone'), `${n(layout.zoneWidthMm)} ${t('unit.mm')}`],
+    [t('summary.gaps'), `${n(layout.minGapMm)} / ${n(layout.maxGapMm)} ${t('unit.mm')}`],
     [t('summary.modules'), String(layout.moduleCount)],
     [t('summary.uniqueParts'), String(parts.length || '–')],
     [
@@ -50,20 +56,39 @@ export function SummaryPanel({ language, solution, result, stale, selectedModule
         : '–',
     ],
     [t('summary.assemblyHeight'), `${n(shown.assemblyHeightMm)} ${t('unit.mm')}`],
-    [
-      t('summary.availableHeight'),
-      `${n(shown.config.radiator.availableHeightMm - shown.config.radiator.heightClearanceMm)} ${t('unit.mm')}`,
-    ],
-    [t('summary.magnetsTotal'), String(sums.magnetCount)],
-    [t('summary.coversTotal'), String(sums.coverCount)],
-    [
-      t('summary.magnetLimits'),
-      t('summary.magnetLimitsValue', {
-        d: n(Math.max(0, Math.floor(shown.magnetLimits.maxDiameterMm * 10) / 10)),
-        t: n(Math.max(0, Math.floor(shown.magnetLimits.maxThicknessMm * 10) / 10)),
-      }),
-    ],
+    [t('summary.sites'), String(counts.sites)],
   ];
+  if (hint) {
+    rows.push([
+      t('summary.heightHint'),
+      hint.protrusionMm > 1e-6
+        ? t('summary.heightSticksOut', {
+            amount: n(hint.protrusionMm, 1),
+            assembly: n(hint.assemblyMm, 1),
+            available: n(hint.availableMm, 1),
+          })
+        : t('summary.heightFits', {
+            assembly: n(hint.assemblyMm, 1),
+            available: n(hint.availableMm, 1),
+          }),
+    ]);
+  }
+  if (usesMagnets(config)) {
+    rows.push(
+      [t('summary.magnetsTotal'), String(sums.magnetCount)],
+      [t('summary.coversTotal'), String(sums.coverCount)],
+      [
+        t('summary.magnetLimits'),
+        t('summary.magnetLimitsValue', {
+          d: n(Math.max(0, Math.floor(shown.magnetLimits.maxDiameterMm * 10) / 10)),
+          t: n(Math.max(0, Math.floor(shown.magnetLimits.maxThicknessMm * 10) / 10)),
+        }),
+      ],
+    );
+  }
+  if (usesSprings(config)) rows.push([t('summary.springArms'), String(counts.springArms)]);
+  if (counts.futureOpenings > 0)
+    rows.push([t('summary.futureOpenings'), String(counts.futureOpenings)]);
   if (parts.length) {
     rows.push(
       [t('summary.volume'), `${n(sums.totalVolumeCm3, 1)} cm³`],
@@ -88,7 +113,7 @@ export function SummaryPanel({ language, solution, result, stale, selectedModule
             index: selected.index + 1,
             fans: selected.fanCount,
             length: n(selected.lengthMm, 1),
-            magnets: selected.magnetSitesLocalXMm.length * 2,
+            magnets: selected.sitesLocalXMm.length * 2,
           })}
         </p>
       ) : null}

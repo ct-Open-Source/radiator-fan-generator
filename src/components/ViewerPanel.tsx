@@ -56,9 +56,11 @@ export function ViewerPanel({
     fans: true,
     magnets: true,
     radiator: true,
+    obstructions: true,
   });
   const [projection, setProjection] = useState<Projection>('perspective');
   const [explode, setExplode] = useState(0);
+  const [section, setSection] = useState(false);
   const selectRef = useRef(onSelectModule);
   useEffect(() => {
     selectRef.current = onSelectModule;
@@ -102,6 +104,7 @@ export function ViewerPanel({
   useEffect(() => sceneRef.current?.setStale(stale), [stale, content]);
   useEffect(() => sceneRef.current?.setVisibility(visibility), [visibility, content]);
   useEffect(() => sceneRef.current?.setExplode(explode), [explode, content]);
+  useEffect(() => sceneRef.current?.setSection(section), [section, content]);
   useEffect(() => sceneRef.current?.selectModule(selectedModule), [selectedModule, content]);
   useEffect(() => sceneRef.current?.setProjection(projection), [projection]);
 
@@ -163,6 +166,15 @@ export function ViewerPanel({
             {toggle('fans')}
             {toggle('magnets')}
             {toggle('radiator')}
+            {content && content.assembly.obstructions.length > 0 ? toggle('obstructions') : null}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={section}
+                onChange={(e) => setSection(e.target.checked)}
+              />
+              <span>{t('viewer.section')}</span>
+            </label>
             <label className="inline">
               {t('viewer.explode')}{' '}
               <input

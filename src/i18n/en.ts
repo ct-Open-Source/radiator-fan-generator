@@ -28,7 +28,8 @@ export const en = {
   'section.attachment': '3. Radiator attachment',
   'section.fanMounting': '4. Fan attachment',
   'section.printer': '5. 3D printer',
-  'section.advanced': '6. Advanced settings',
+  'section.advanced': '7. Advanced settings',
+  'section.optional': '6. Optional features',
   'section.preview': 'Preview',
   'section.summary': 'Assembly summary',
   'section.downloads': 'Download',
@@ -40,14 +41,10 @@ export const en = {
     'Clear distance between the two radiator walls at the NARROWEST point of the insertion path (Y).',
   'field.coverageWidthMm': 'Coverage width',
   'field.coverageWidthMm.hint': 'Length of the radiator section to be covered (X).',
-  'field.availableHeightMm': 'Available installation height',
-  'field.availableHeightMm.hint':
-    'Free vertical space inside the radiator, from the lowest to the highest usable point (Z).',
   'field.installClearancePerSideMm': 'Side clearance (per side)',
   'field.installClearancePerSideMm.hint':
     'Gap between each module side face and the radiator wall. Smaller gaps keep magnets closer to the metal.',
   'field.heightClearanceMm': 'Height reserve (total)',
-  'field.heightClearanceMm.hint': 'Vertical space kept free of the available height for insertion.',
   'field.fanSizeMm': 'Fan size',
   'field.fanThicknessMm': 'Fan thickness',
   'field.fanThicknessMm.hint': 'Frame thickness of your fan; 25 mm is common.',
@@ -57,7 +54,6 @@ export const en = {
   'field.fanCount': 'Fan count',
   'field.method': 'Method',
   'field.method.magnet-side': 'Side-facing magnets (hold against the radiator walls)',
-  'field.method.screws': 'Fan screws (self-tapping, from the fan side)',
   'field.magnetDiameterMm': 'Magnet diameter',
   'field.magnetThicknessMm': 'Magnet thickness',
   'field.magnetDiameterMm.hint': 'Ordinary disc magnet. Maximum for this setup: {max} mm.',
@@ -76,9 +72,6 @@ export const en = {
   'field.coverDiametralClearanceMm': 'Cover disc clearance (diametral)',
   'field.bondingSurfaceWidthMm': 'Bonding ledge width (radial)',
   'field.minBackingThicknessMm': 'Minimum backing thickness',
-  'field.screwPilotDiameterMm': 'Screw pilot hole diameter',
-  'field.screwPadHeightMm': 'Screw boss height',
-  'field.screwTopSkinMm': 'Closed skin above pilot hole',
   'field.teardropPockets': 'Teardrop roofs on horizontal pockets (support-free)',
   'field.advanced.note':
     'All values below are provisional design values, not experimentally validated. Change them only for calibration.',
@@ -196,12 +189,6 @@ export const en = {
   'diag.input.unknownFieldIgnored': 'Unknown field was ignored.',
   'diag.fan.depthTooSmall':
     'A {fan} mm fan needs {required} mm of module depth, but only {available} mm are available. Increase the opening depth or choose a smaller fan.',
-  'diag.fan.heightTooSmall':
-    'Fan plus module need {required} mm of height, but only {available} mm are available (after the height reserve). Choose a thinner fan or a smaller magnet, or increase the available height.',
-  'diag.fan.screwPadOutsidePlate':
-    'The screw bosses of a {fan} mm fan would stick out of the plate. Reduce the wall thickness or the pilot hole diameter.',
-  'diag.fan.screwPadHitsOpening':
-    'The screw bosses of a {fan} mm fan would intersect the airflow opening.',
   'diag.fan.noRoomAlongCoverage':
     'A {fan} mm fan with its spacer zones needs {required} mm along the radiator, but the coverage width is {available} mm. Increase the coverage width or use a smaller magnet or fan.',
   'diag.fan.suggestAlternative': 'A compatible alternative is the {suggested} mm fan.',
@@ -213,8 +200,6 @@ export const en = {
     'The module is {required} mm tall but the printer allows {available} mm.',
   'diag.magnet.thicknessTooLarge':
     'This magnet is too thick for the module depth. Maximum thickness: {max} mm.',
-  'diag.magnet.diameterTooLargeForHeight':
-    'This magnet diameter does not fit the available height. Maximum diameter: {max} mm. A thinner fan or more height allows larger magnets.',
   'diag.magnet.diameterTooLargeForZone':
     'This magnet diameter does not fit the spacer zone between fans. Maximum diameter: {max} mm. Fewer fans leave wider zones.',
   'diag.layout.countExceedsMax':
@@ -230,6 +215,177 @@ export const en = {
   'diag.export.calibrationSkipped':
     'The calibration part {feature} was skipped because it could not be generated or validated.',
 
+  'field.availableHeightMm': 'Available installation height (optional)',
+  'field.availableHeightMm.hint':
+    'Free vertical space inside the radiator (Z). Only a hint: it never blocks a design. If the assembly is taller, you are warned that it will likely stick out above or below the radiator.',
+  'field.heightKnown': 'I know the available height',
+  'field.obstructions': 'Obstructions inside the radiator',
+  'field.obstructions.hint':
+    'Pipes, brackets, folded edges or fins as boxes in the assembly frame: X along the radiator, Y from the first wall, Z from the lowest point of the assembly. Fans are placed around them; elsewhere they are cut out of the plate.',
+  'field.obstruction.title': 'Obstruction {index}',
+  'field.obstruction.add': 'Add obstruction',
+  'field.obstruction.remove': 'Remove obstruction {index}',
+  'field.obstruction.xStartMm': 'Start X',
+  'field.obstruction.widthMm': 'Width X',
+  'field.obstruction.yStartMm': 'Start Y',
+  'field.obstruction.depthMm': 'Depth Y',
+  'field.obstruction.zStartMm': 'Start Z',
+  'field.obstruction.heightMm': 'Height Z',
+  'field.placement': 'Fan position',
+  'field.placement.under-plate': 'Below the plate (screws from the top)',
+  'field.placement.inline': 'Between the magnets, on the plate (lower; screws from below)',
+  'field.placement.hint':
+    'Between the magnets reduces the total height because the fans stand beside the magnet bosses instead of under them.',
+  'field.population.spacing': 'Custom spacing between fans',
+  'field.population.material-saving': 'Material saving (only the mounting sections)',
+  'field.spacingMm': 'Spacing between fans (edge to edge)',
+  'field.emptySlots': 'Unused fan positions',
+  'field.emptySlots.none': 'Distribute the fans evenly (no empty positions)',
+  'field.emptySlots.closed': 'Closed blank sections',
+  'field.emptySlots.open': 'Open sections (no plate)',
+  'field.emptySlots.future': 'Prepared for later fans (with blanking plugs)',
+  'field.customFan.enabled': 'Use a custom fan definition',
+  'field.customFan.hint':
+    'Enter the dimensions of your own fan. Measure with calipers; nothing here is verified.',
+  'field.customFan.sizeMm': 'Frame size',
+  'field.customFan.mountingHoleSpacingMm': 'Hole spacing (centre to centre)',
+  'field.customFan.mountingHoleDiameterMm': 'Hole diameter',
+  'field.customFan.airflowOpeningDiameterMm': 'Airflow opening diameter in the plate',
+  'field.method.magnet-up': 'Upward-facing magnets (hold against a steel surface above)',
+  'field.method.magnet-side-up': 'Side- and upward-facing magnets',
+  'field.method.press-fit': 'Press fit without magnets (spring arms)',
+  'field.method.magnet-side-press-fit': 'Side-facing magnets plus spring arms',
+  'field.attachment.upHint':
+    'Upward magnets need a steel surface above the module at the available height you entered. Check that it exists.',
+  'field.magnetSitesPerModuleOverride': 'Magnet sites per module (advanced)',
+  'field.magnetSitesPerModuleOverride.hint':
+    'Empty = automatic. Each site carries two magnets (one per side); fewer sites save magnets but reduce support.',
+  'field.compliant.preloadMm': 'Spring preload (interference per side)',
+  'field.compliant.travelMm': 'Spring travel',
+  'field.compliant.thicknessMm': 'Spring arm thickness',
+  'field.compliant.armLengthMm': 'Spring arm length',
+  'field.compliant.heightMm': 'Spring arm height',
+  'field.compliant.padLengthMm': 'Contact pad length',
+  'field.compliant.padRecess': 'Recess for a rubber / silicone contact pad',
+  'field.compliant.padRecessDepthMm': 'Pad recess depth',
+  'field.compliant.note':
+    'Press fit is experimental: estimated strain and force use beam theory with an assumed material stiffness and have not been measured.',
+  'compliant.estimate':
+    'Estimate per arm: root strain {strain} % at full travel, force about {force} N at the preload (not measured).',
+  'field.method.rubber': 'Rubber vibration-isolation pins',
+  'field.method.clips': 'Printed clips (fans between the magnets only)',
+  'field.fanMounting.rubberHoleDiameterMm': 'Rubber pin hole diameter',
+  'field.fanMounting.rubberNeckLengthMm': 'Rubber pin neck length',
+  'field.fanMounting.clipArmThicknessMm': 'Clip arm thickness',
+  'field.fanMounting.clipArmLengthMm': 'Clip arm length',
+  'field.fanMounting.clipLipDepthMm': 'Clip lip depth',
+  'field.fanMounting.clipTravelMm': 'Clip travel',
+  'field.connectors.enabled': 'Join modules with dovetail connectors',
+  'field.connectors.clearancePerSideMm': 'Connector clearance (per side)',
+  'field.connectors.thermalGapMm': 'Extra socket depth for thermal expansion',
+  'field.connectors.tabLengthMm': 'Tab length',
+  'field.connectors.tabRootWidthMm': 'Tab root width',
+  'field.connectors.tabTipWidthMm': 'Tab tip width',
+  'field.cable.mode': 'Cable management',
+  'field.cable.mode.none': 'None',
+  'field.cable.mode.tie-points': 'Cable tie points',
+  'field.cable.mode.guide': 'Open cable guide (filament-saving rails with retaining lips)',
+  'field.cable.side': 'Cable side',
+  'field.cable.side.plusY': 'Plus-Y side',
+  'field.cable.side.minusY': 'Minus-Y side',
+  'field.cable.cableWidthMm': 'Cable width',
+  'field.cable.guideHeightMm': 'Guide rail height',
+  'field.accessories.sensorHolder': 'Temperature probe holder (separate part)',
+  'field.accessories.sensorDiameterMm': 'Probe diameter',
+  'field.screwHeadDiameterMm': 'Screw head diameter',
+  'field.screwShankDiameterMm': 'Screw thread diameter',
+  'field.screwLengthMm': 'Screw length (including head)',
+  'field.screwHoleClearanceMm': 'Screw hole clearance (diametral)',
+  'field.cornerRadiusMm': 'Outer corner radius',
+  'field.edgeChamferMm': 'Bottom edge chamfer',
+  'screw.summary':
+    'Countersunk screw: {head} mm head, {len} mm long; reaches about {engage} mm into the fan.',
+  'field.section.press': 'Press-fit spring arms',
+  'field.section.rubber': 'Rubber pins',
+  'field.section.clips': 'Printed clips',
+  'summary.placement': 'Fan position',
+  'summary.placement.under-plate': 'below the plate',
+  'summary.placement.inline': 'between the magnets',
+  'summary.heightHint': 'Height hint',
+  'summary.heightFits': 'fits: assembly {assembly} mm of {available} mm available',
+  'summary.heightSticksOut':
+    'sticks out by about {amount} mm (assembly {assembly} mm, available {available} mm)',
+  'summary.sites': 'Mounting sites',
+  'summary.springArms': 'Spring arms',
+  'summary.futureOpenings': 'Prepared fan positions',
+  'summary.gaps': 'Gap between fans (smallest / largest)',
+  'viewer.show.obstructions': 'Obstructions (not exported)',
+  'viewer.section': 'Cross-section (cut at mid depth)',
+  'downloads.part.plug': 'Blanking plug',
+  'downloads.part.accessory': 'Accessory',
+  'diag.input.missingField': 'This field is required.',
+  'diag.input.listTooLong': 'Too many entries (at most {max}).',
+  'diag.input.notAList': 'Expected a list.',
+  'diag.fan.holeOutsidePlate':
+    'The mounting holes of a {fan} mm fan would leave too little plate material at the module edge. Increase the opening depth, reduce the screw head diameter or choose a smaller fan.',
+  'diag.fan.holeHitsOpening':
+    'The screw heads (or rubber seats) of a {fan} mm fan would run into the airflow opening.',
+  'diag.fan.customInvalid':
+    'The custom fan {fan} mm is not plausible: hole spacing and airflow opening must be smaller than the frame size.',
+  'diag.screw.plateTooThin':
+    'The plate ({plate} mm) is too thin for the countersink. It needs at least {needed} mm, or use a smaller screw head.',
+  'diag.screw.engagementLow':
+    'The screw reaches only about {engagement} mm into the fan. A longer screw or a thinner plate gives more grip.',
+  'diag.screw.tooLongForFan':
+    'The screw is longer than the fan thickness: its tip would come out of the fan.',
+  'diag.screw.thinnerThanFanHole':
+    'The screw thread ({screw} mm) is much thinner than the fan hole ({hole} mm). Self-tapping screws may not grip; check with your fan.',
+  'diag.magnet.diameterTooLargeForPrintHeight':
+    'This magnet diameter makes the boss taller than your printer allows. Maximum diameter: {max} mm.',
+  'diag.magnet.upNeedsHeight':
+    'Upward-facing magnets need the available installation height: it defines the ceiling plane they contact. Enter it or choose another attachment.',
+  'diag.magnet.upColumnTooLow':
+    'The upward magnet columns would be too low for pocket, cover and backing. The ceiling plane would need to be at least {needed} mm above the lowest point; it is {available} mm.',
+  'diag.magnet.upNoRoomInDepth':
+    'The upward magnet columns do not fit next to the centre-line features (connectors, clips) in this module depth.',
+  'diag.magnet.overrideReducesSupport':
+    'Fewer magnet sites than the automatic layout reduce the support of each module. Test the holding force.',
+  'diag.spring.travelBelowPreload':
+    'The spring travel must be at least as large as the preload, otherwise the arms cannot deflect enough.',
+  'diag.spring.strainHigh':
+    'The spring arms may be strained too much ({strain} % at full travel, guideline {limit} %). Use longer or thinner arms or less travel.',
+  'diag.spring.estimateOnly':
+    'Spring force and strain are estimates from beam theory with an assumed material stiffness. Test with the spring calibration print.',
+  'diag.clip.needsInline':
+    'Printed clips need the fans between the magnets (on the plate). Change the fan position or the mounting method.',
+  'diag.clip.strainHigh':
+    'The clip arms may be strained too much when snapping on ({strain} %, guideline {limit} %). Use longer or thinner arms or a smaller lip.',
+  'diag.clip.zoneTooNarrow':
+    'The clip arm and its travel do not fit into the spacer zone beside the fan.',
+  'diag.clip.armTooLong': 'The clip arm is too long for the module depth.',
+  'diag.connector.notDovetail': 'A dovetail tab must be wider at the tip than at the root.',
+  'diag.connector.noRoomInDepth': 'The dovetail tab is too wide for the module depth.',
+  'diag.cable.noRoom':
+    'The cable guide does not fit between the mounting features and the module edge. Use a narrower cable width or a deeper radiator opening.',
+  'diag.layout.spacingTooSmall':
+    'The spacing between fans must be at least {min} mm so that every module end can carry its mounting sites.',
+  'diag.layout.obstructionConflict':
+    'No fan layout avoids the obstructions. Move or shrink an obstruction, use fewer fans or a smaller fan.',
+  'diag.layout.noSiteFits':
+    'A module has no spacer zone wide enough for a mounting site. Use fewer fans, a smaller magnet or a shorter spring arm.',
+  'diag.layout.tooManyModules':
+    'More than {max} modules would be needed. Use a larger build volume or a smaller coverage.',
+  'diag.layout.noRoom': 'No fan position remains for the chosen settings.',
+  'diag.obstruction.hitsMountingSite':
+    'An obstruction cuts into the magnet or spring mounting area of {feature}. Do not cut through mounting sites; move the obstruction or the sites.',
+  'diag.height.sticksOut':
+    'Height hint: the assembly is {assembly} mm tall but only {available} mm are available. It will likely stick out by about {amount} mm above or below the radiator.',
+  'field.method.screws': 'Countersunk fan screws (driven from the mount into the fan)',
+  'field.heightClearanceMm.hint':
+    'Vertical space kept free of the available height for insertion (only used when the height is known).',
+  'field.automatic': 'automatic',
+  'clip.estimate': 'Estimated strain while snapping on: {strain} % (beam theory, not measured).',
+  'summary.fansFuture': 'Prepared positions',
   'zip.readme': 'README',
 
   'diagram.title': 'How to measure',
@@ -270,8 +426,19 @@ export const en = {
   'bom.section.estimates': 'Estimates',
   'bom.fans': '{count}× PC fan {size} × {size} × {thickness} mm',
   'bom.magnets': '{count}× neodymium disc magnet, diameter {d} mm × thickness {t} mm',
+  'bom.fansFuture':
+    '{count} further fan position(s) are prepared (opening and holes) for fans you add later.',
   'bom.screws':
-    '{count}× self-tapping fan screw, thread diameter about {dia} mm, length about {len} mm (pilot hole {pilot} mm)',
+    '{count}× countersunk fan screw, head diameter {head} mm, thread diameter about {shank} mm, overall length {len} mm incl. head (driven from the mount into the fan; about {engage} mm reach into the fan)',
+  'bom.rubberPins':
+    '{count}× rubber fan mounting pin (neck seat {hole} mm hole, {neck} mm neck length) — fit to your pins; no universal compatibility is claimed',
+  'bom.clipsNote': 'The fans are held by printed clips; no fan screws are needed.',
+  'bom.siliconePads':
+    '{count}× rubber or silicone contact pad for the spring arm recesses (optional, protects paint, adds friction)',
+  'bom.cableTies': 'Cable ties (about 2.5 mm wide) for the tie points',
+  'bom.sensorProbe': 'Temperature probe of {d} mm diameter for the sensor holder (not included)',
+  'bom.springs':
+    '{count} compliant spring arm(s) are part of the printed modules (no extra parts).',
   'bom.adhesive': 'Adhesive suitable for your plastic (e.g. cyanoacrylate) for the cover discs',
   'bom.printedPart': '{count}× {file}',
   'bom.volume': 'Solid model volume of all printed parts: {volume} cm³',
@@ -280,32 +447,59 @@ export const en = {
 
   'instr.title': 'Assembly instructions',
   'instr.intro':
-    'These instructions match your configuration: {fans} × {size} mm fan(s), {modules} module(s), {magnets} magnet(s) of {d} × {t} mm.',
-  'instr.step1.title': 'Print the calibration parts first',
-  'instr.step1.text':
-    'Print the files in the calibration folder. They use your exact settings. Check that the magnet slides into the matching pocket variant without force but cannot fall out sideways, that the cover disc lies flush in its recess, that your screw cuts a clean thread in the pilot hole, and that the fit slice slides into the radiator opening. Variants are marked with 1 to 5 dots. If a different variant fits better, change the clearance in the advanced settings and regenerate. A good fit confirms dimensions only; it does not prove holding force, long-term safety or heat resistance.',
-  'instr.step2.title': 'Print the modules and cover discs',
-  'instr.step2.text':
-    'Print each part as exported (plate flat on the bed). The quantities are in the bill of materials. Nozzle diameter in your settings: {nozzle} mm. Supports are not intended; horizontal magnet pockets use a 45° teardrop roof. Use a material suited for the radiator temperature: PLA is not recommended near a heat source; PETG or ASA may be suitable depending on the actual temperature and load. Verify the surface temperature of your radiator.',
-  'instr.step2.noTeardrop':
+    'These instructions match your configuration: {fans} × {size} mm fan(s), {modules} module(s), mounting: {mounting}.',
+  'instr.mount.magnet-side': 'side-facing magnets ({count} × {d} × {t} mm)',
+  'instr.mount.magnet-up': 'upward-facing magnets ({count} × {d} × {t} mm)',
+  'instr.mount.magnet-side-up': 'side- and upward-facing magnets ({count} × {d} × {t} mm)',
+  'instr.mount.press-fit': 'compliant press fit (spring arms, no magnets)',
+  'instr.mount.magnet-side-press-fit':
+    'side-facing magnets ({count} × {d} × {t} mm) plus spring arms',
+  'instr.step.calibration.title': 'Print the calibration parts first',
+  'instr.step.calibration.text':
+    'Print the files in the calibration folder. They use your exact settings. Variants are marked with 1 to 5 dots (spring variants with 1 to 3). Check which variant fits: the magnet slides into its pocket without force but cannot fall out; the cover disc lies flush in its recess; the fan screw (or rubber pin) fits its hole; the spring arms deflect smoothly and spring back; the connector tab slides into the socket; and the fit slice slides into the radiator opening. If a different variant fits better, change the clearance in the advanced settings and regenerate. A good fit confirms dimensions only; it does not prove holding force, long-term safety or heat resistance.',
+  'instr.step.print.title': 'Print the modules and the small parts',
+  'instr.step.print.text':
+    'Print each part as exported (plate flat on the bed). The quantities are in the bill of materials. Nozzle diameter in your settings: {nozzle} mm. Supports are not intended; horizontal magnet pockets use a 45° teardrop roof and cable-guide lips have a 45° underside. Use a material suited for the radiator temperature: PLA is not recommended near a heat source; PETG or ASA may be suitable depending on the actual temperature and load. Spring arms and clips bend along the printed layers; do not print them in another orientation. Verify the surface temperature of your radiator.',
+  'instr.step.print.noTeardrop':
     'Teardrop roofs are switched off in your settings. The horizontal magnet pockets then need support material or bridging that your printer must handle.',
-  'instr.step3.title': 'Insert the magnets',
-  'instr.step3.text':
+  'instr.step.magnets.title': 'Insert the magnets',
+  'instr.step.magnets.text':
     'Insert one magnet into each pocket from the radiator-facing side. Keep all magnets of one side with the same orientation, and handle them carefully: neodymium magnets can pinch skin and chip. Keep them away from electronics and pacemakers.',
-  'instr.step4.title': 'Glue the cover discs',
-  'instr.step4.text':
+  'instr.step.covers.title': 'Glue the cover discs',
+  'instr.step.covers.text':
     'Apply a little adhesive to the printed ledge around the magnet (plastic to plastic, not onto the magnet) and press the cover disc into the recess so it ends flush with the surface. Let it cure fully. The cover keeps the magnet captive.',
-  'instr.step5.title': 'Mount the fans',
-  'instr.step5.text':
-    'Mount each fan below the plate with the airflow arrow on the fan frame pointing towards the plate (airflow towards +Z, upwards in the radiator). Drive the four self-tapping screws from the fan side into the pilot holes. Do not overtighten. Route the cable out of the module on the side you need.',
-  'instr.step6.title': 'Install in the radiator',
-  'instr.step6.text':
-    'Insert the modules from left to right as shown in the 3D preview. In this version the modules are not connected to each other; each module holds itself with its own magnets. No cable management parts are generated.',
-  'instr.step7.title': 'Test before relying on it',
-  'instr.step7.text':
-    'With the fans off, check by hand that every module holds firmly and cannot slide or fall, also with the radiator warm. Magnetic holding force depends on the cover disc, paint, steel geometry and temperature and cannot be calculated here. Consider a secondary retention. Never leave a fan running unattended until you have verified the installation.',
-  'instr.step8.title': 'Safety notice',
-  'instr.step8.text':
+  'instr.step.fans.title': 'Mount the fans',
+  'instr.step.fans.screwsUnder':
+    "Hold each fan directly below the plate with its airflow arrow pointing towards the plate (airflow towards +Z). Drive the four countersunk screws ({head} mm head, {len} mm long) from the top of the plate through the holes into the fan's mounting holes. The heads end flush in the countersinks; do not overtighten. Route the cable to the side you need.",
+  'instr.step.fans.screwsInline':
+    "Place each fan on top of the plate, between the magnet bosses, with its airflow arrow pointing away from the plate (airflow towards +Z). Drive the four countersunk screws ({head} mm head, {len} mm long) from the UNDERSIDE of the plate (the side that lay on the print bed) up into the fan's mounting holes. The heads end flush in the countersinks; do not overtighten.",
+  'instr.step.fans.rubber':
+    "Fit rubber mounting pins through the fan's holes and pull them into the plate holes until the neck seats. Dimensions of commercial pins differ; test one pin first.",
+  'instr.step.fans.clips':
+    'Press each fan straight down onto the plate between the clip arms until the lips snap over the frame. To remove it, pull the two arms outwards one after the other.',
+  'instr.step.install.title': 'Install in the radiator',
+  'instr.install.order': 'Insert the modules from left to right as shown in the 3D preview.',
+  'instr.install.connectors':
+    'Join neighbouring modules by lowering each dovetail tab vertically into the socket of the next module; the socket leaves some play along the radiator for thermal expansion.',
+  'instr.install.noConnectors':
+    'The modules are not connected to each other; each module holds itself.',
+  'instr.install.magnetSide':
+    'Side-facing magnets hold against the radiator walls in shear: friction is what carries the weight.',
+  'instr.install.magnetUp':
+    'Upward-facing magnets need a steel surface above the module (the ceiling plane at your stated height). Check that it exists and is flat.',
+  'instr.install.press':
+    'Press-fit spring arms are pushed in with a small force and clamp the module between the walls. Estimated installation force per arm at the preload deflection: about {force} N (beam theory, assumed material stiffness; not measured).',
+  'instr.install.cable':
+    'Press the fan cables under the lips of the cable guide, or fasten them with cable ties at the tie points.',
+  'instr.install.height':
+    'Your assembly is about {amount} mm taller than the available height you entered, so it will likely stick out above or below the radiator.',
+  'instr.install.future':
+    'Empty fan positions are fitted with the printed blanking plugs until you add a fan.',
+  'instr.step.test.title': 'Test before relying on it',
+  'instr.step.test.text':
+    'With the fans off, check by hand that every module holds firmly and cannot slide or fall, also with the radiator warm. Holding force depends on the cover disc, paint, steel geometry and temperature, or on the spring arms and wall distance, and cannot be calculated here. Consider a secondary retention. Never leave a fan running unattended until you have verified the installation.',
+  'instr.step.safety.title': 'Safety notice',
+  'instr.step.safety.text':
     'This generator does not certify a safety-rated product. You are responsible for verifying material suitability, temperature and fastening for your installation.',
   'readme.text':
     'Radiator Fan Generator package\n\nstl/            printable parts (STL, units: millimetres)\ncalibration/    small test prints (optional, print these first)\nconfiguration.json   settings used (re-import in the web app)\nbill-of-materials.txt   what to buy and print\nassembly-instructions.html   open in a browser\n\nSTL files carry no units; all coordinates are millimetres.\nThe design is experimental and not validated by physical tests.\n',

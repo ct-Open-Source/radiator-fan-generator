@@ -1,159 +1,517 @@
-import type { GeneratorConfig } from '../config/types';
+import type { EmptySlots, PopulationMode } from '../config/types';
 import { LIMITS } from '../domain/constants';
-import type { FanDefinition } from '../domain/fans';
-import { computeMagnetPocket } from './magnet';
-import { moduleDepthMm } from './derived';
 
 /**
  * 1-D layout along X. Pure and deterministic.
  *
- * Model: n fans, n identical "pitches" p = W / n. Each pitch = one fan (S) plus one
- * spacer zone (z = p - S) that is split in two halves: one half at each end of the
- * fan's slot. Fan centres are therefore at (j + 1/2) * p and zone CENTRES at j * p.
- * Modules are cut at zone centres, so each module end owns a half-zone (z/2) that must be
- * able to host a complete magnet boss. That yields z >= 2 * bossWidth when magnets are used.
+ * Vocabulary:
+ *  - slot     : a fan position. kind `fan` (fan installed), `future` (opening + holes, fan can be added
+ *               later), `closed` (plain plate), `open` (no plate at all; not part of any module).
+ *  - gap      : the free space between neighbouring slot edges (or between a slot edge and the end of
+ *               its covered interval). Modules are cut at gap midpoints, so every module end owns a
+ *               half-gap that must be at least one site cell wide.
+ *  - interval : a run of plate that is covered without interruption; split into modules that fit the
+ *               printer. Several intervals exist with `open` slots or `material-saving`.
  *
- * Tie-breaking: when n fans do not divide evenly into m modules, the first modules
- * (lowest X) get the extra fan. Documented in docs/GEOMETRY.md.
+ * Default (even) layout: n fans, pitch p = W / n, fan centres at (j + 1/2) * p. When obstructions
+ * forbid some fan centres, an exact dynamic program finds the placement closest to the even one.
+ * Tie-breaking is documented in docs/GEOMETRY.md (deterministic, no randomness).
  */
 
-/** Proposed default: maximum spacing between magnet sites along a module (not validated). */
+/** Proposed default: maximum spacing between magnet/spring sites along a module (not validated). */
 export const MAGNET_SITE_MAX_SPACING_MM = 150;
+/** Grid step of the obstruction-avoiding placement. */
+const PLACEMENT_STEP_MM = 0.5;
+const EPS = 1e-6;
+
+export interface SlotSpec {
+  index: number;
+  centerXMm: number;
+  kind: 'fan' | 'future' | 'closed' | 'open';
+}
+
+/** Axis-aligned box in the MODULE frame. */
+export interface Box3 {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z0: number;
+  z1: number;
+}
+
+/** Secondary features of one module, planned by `planModule` (pure, deterministic). */
+export interface ModulePlan {
+  /** Cable guide rail segments (x ranges, module-local). */
+  cableSegmentsX: Array<[number, number]>;
+  /** Centres of cable-tie slot pairs. */
+  tieSlotsX: number[];
+  /** Centres of plate slots that pass fan cables up to the guide (under-plate placement). */
+  passageSlotsX: number[];
+  /** Obstruction volumes subtracted from this module. */
+  cutouts: Box3[];
+}
+
+export interface ModuleSlot {
+  centerLocalXMm: number;
+  kind: 'fan' | 'future' | 'closed';
+}
 
 export interface ModuleSpec {
   index: number;
+  /** Position inside its covered interval. */
   role: 'single' | 'left' | 'center' | 'right';
-  fanCount: number;
+  intervalIndex: number;
   /** Assembly X of the module's left end. */
   xStartMm: number;
   lengthMm: number;
-  /** Fan centres, module-local X. */
+  slots: ModuleSlot[];
+  /** Fans (installed) in this module. */
+  fanCount: number;
+  /** Centres of all openings (installed fans and future positions), module-local X. */
+  openingCentersLocalXMm: number[];
+  /** Centres of installed fans only, module-local X. */
   fanCentersLocalXMm: number[];
-  /** Magnet boss centres, module-local X. Each site carries one magnet per side wall. */
-  magnetSitesLocalXMm: number[];
-  /** Modules with equal keys are geometrically identical and share one STL. */
+  /** Site cell centres, module-local X. Each site has one mechanism set per side (+/-Y). */
+  sitesLocalXMm: number[];
+  /** Dovetail socket on the left end / tab on the right end (neighbour in the same interval). */
+  socketLeft: boolean;
+  tabRight: boolean;
+  /** Outer corners are rounded where the plate end is free (no neighbour). */
+  freeLeft: boolean;
+  freeRight: boolean;
+  plan: ModulePlan;
+  /** Modules with equal keys are geometrically identical and share one STL. Set by `solve`. */
   partKey: string;
+  /** Human-readable file stem, unique per distinct part. Set by `solve`. */
+  fileStem: string;
 }
 
 export interface Layout {
+  /** Installed fans. */
   fanCount: number;
+  slotCount: number;
   maxFanCount: number;
+  /** Mean centre-to-centre distance of neighbouring slots (coverage width / slots if one slot). */
   pitchMm: number;
+  /** Smallest and largest gap between neighbouring slot edges (end regions count half). */
+  minGapMm: number;
+  maxGapMm: number;
+  /** Alias of `minGapMm`, kept for the summary UI. */
   zoneWidthMm: number;
-  minZoneWidthMm: number;
+  cellWidthMm: number;
   moduleCount: number;
   maxFansPerModule: number;
   modules: ModuleSpec[];
+  slots: SlotSpec[];
+  intervals: Array<[number, number]>;
 }
 
 export interface LayoutInputs {
   coverageWidthMm: number;
   fanSizeMm: number;
-  minZoneWidthMm: number;
-  /** Largest module length that still fits the printer (before connectors). */
+  /** Width of one site cell: the minimum width of every half-gap that carries a site. */
+  cellWidthMm: number;
+  /** Largest module length (printer long side minus connector tab protrusion). */
   maxModuleLengthMm: number;
+  population: {
+    mode: PopulationMode;
+    count: number;
+    spacingMm: number;
+    emptySlots: EmptySlots;
+  };
+  /** Open intervals of X in which a fan centre must not lie (derived from obstructions). */
+  forbiddenCenterIntervals: ReadonlyArray<readonly [number, number]>;
+  connectors: boolean;
+  sitesPerModuleOverride: number | null;
 }
 
-/** Maximum number of fans: p = W/n >= S + zMin  =>  n <= W / (S + zMin). */
+export type LayoutOutcome =
+  | { ok: true; layout: Layout }
+  | { ok: false; code: string; params?: Record<string, string | number> };
+
+const fail = (code: string, params?: Record<string, string | number>): LayoutOutcome => ({
+  ok: false,
+  code,
+  params,
+});
+
+/** Maximum number of fans with an even layout: p = W/n >= S + 2*cell  =>  n <= W / (S + 2*cell). */
 export function maxFanCountFor(
   coverageWidthMm: number,
   fanSizeMm: number,
-  minZoneWidthMm: number,
+  cellWidthMm: number,
 ): number {
-  const n = Math.floor((coverageWidthMm + 1e-9) / (fanSizeMm + minZoneWidthMm));
+  const n = Math.floor((coverageWidthMm + 1e-9) / (fanSizeMm + 2 * cellWidthMm));
   return Math.max(0, Math.min(LIMITS.maxFans, n));
 }
 
-/** Minimum spacer-zone width needed to carry a magnet boss in each half-zone. */
-export function minZoneWidthMm(config: GeneratorConfig): number {
-  const boss = computeMagnetPocket(config).bossWidthMm;
-  // Without magnets two walls would suffice, but only magnet attachments exist today.
-  return Math.max(2 * boss, 2 * config.design.wallThicknessMm);
+/** Maximum number of fans for an explicit edge-to-edge gap `g` (end regions >= one cell). */
+export function maxFanCountForSpacing(
+  coverageWidthMm: number,
+  fanSizeMm: number,
+  cellWidthMm: number,
+  gapMm: number,
+): number {
+  const n = Math.floor((coverageWidthMm - 2 * cellWidthMm + gapMm + 1e-9) / (fanSizeMm + gapMm));
+  return Math.max(0, Math.min(LIMITS.maxFans, n));
 }
 
-function selectMagnetSites(fanCount: number, pitchMm: number, zoneWidthMm: number): number[] {
-  const length = fanCount * pitchMm;
-  const sites: number[] = [zoneWidthMm / 4];
-  let last = zoneWidthMm / 4;
-  for (let j = 1; j < fanCount; j++) {
-    const candidate = j * pitchMm;
-    // Add an interior site only when the gap to the previous site would exceed the target spacing.
-    if (candidate - last > MAGNET_SITE_MAX_SPACING_MM / 2 + 1e-9) {
-      // look ahead: keep this zone if the next one would be too far from `last`
-      const next = (j + 1) * pitchMm;
-      if (j === fanCount - 1 || next - last > MAGNET_SITE_MAX_SPACING_MM) {
-        sites.push(candidate);
-        last = candidate;
+const isForbidden = (x: number, intervals: LayoutInputs['forbiddenCenterIntervals']): boolean =>
+  intervals.some(([a, b]) => x > a + EPS && x < b - EPS);
+
+/**
+ * Place `n` fan centres as close as possible (least squares) to `target`, on a 0.5 mm grid,
+ * keeping centre distance >= minDistance, ends >= endMargin, and avoiding forbidden intervals.
+ * Exact dynamic program with prefix minima: O(n * grid). Returns null if infeasible.
+ */
+export function placeAvoiding(
+  target: readonly number[],
+  coverageWidthMm: number,
+  minDistanceMm: number,
+  endMarginMm: number,
+  forbidden: LayoutInputs['forbiddenCenterIntervals'],
+): number[] | null {
+  const n = target.length;
+  const step = PLACEMENT_STEP_MM;
+  const grid = Math.floor(coverageWidthMm / step) + 1;
+  const dist = Math.ceil(minDistanceMm / step - 1e-9);
+  const allowed = new Uint8Array(grid);
+  for (let g = 0; g < grid; g++) {
+    const x = g * step;
+    allowed[g] =
+      x >= endMarginMm - EPS &&
+      x <= coverageWidthMm - endMarginMm + EPS &&
+      !isForbidden(x, forbidden)
+        ? 1
+        : 0;
+  }
+  const back: Int32Array[] = [];
+  let prev = new Float64Array(grid).fill(Infinity);
+  for (let i = 0; i < n; i++) {
+    const cur = new Float64Array(grid).fill(Infinity);
+    const pointer = new Int32Array(grid).fill(-1);
+    if (i === 0) {
+      for (let g = 0; g < grid; g++) if (allowed[g]) cur[g] = (g * step - target[0]!) ** 2;
+    } else {
+      // prefix minimum (value + argmin) of `prev`
+      const prefMin = new Float64Array(grid);
+      const prefArg = new Int32Array(grid);
+      let best = Infinity;
+      let arg = -1;
+      for (let g = 0; g < grid; g++) {
+        if (prev[g]! < best) {
+          best = prev[g]!;
+          arg = g;
+        }
+        prefMin[g] = best;
+        prefArg[g] = arg;
+      }
+      for (let g = dist; g < grid; g++) {
+        if (!allowed[g]) continue;
+        const m = prefMin[g - dist]!;
+        if (m === Infinity) continue;
+        cur[g] = m + (g * step - target[i]!) ** 2;
+        pointer[g] = prefArg[g - dist]!;
       }
     }
+    back.push(pointer);
+    prev = cur;
   }
-  sites.push(length - zoneWidthMm / 4);
-  return sites;
+  let bestG = -1;
+  let bestV = Infinity;
+  for (let g = 0; g < grid; g++) {
+    if (prev[g]! < bestV) {
+      bestV = prev[g]!;
+      bestG = g;
+    }
+  }
+  if (bestG < 0) return null;
+  const out = new Array<number>(n);
+  let g = bestG;
+  for (let i = n - 1; i >= 0; i--) {
+    out[i] = g * step;
+    g = back[i]![g]!;
+  }
+  return out;
 }
 
-export function solveLayout(
-  inputs: LayoutInputs,
-  requestedFanCount: number | 'max',
-): Layout | null {
-  const maxFanCount = maxFanCountFor(
-    inputs.coverageWidthMm,
-    inputs.fanSizeMm,
-    inputs.minZoneWidthMm,
+interface Interval {
+  start: number;
+  end: number;
+  slotIndexes: number[];
+}
+
+function evenCenters(coverageWidthMm: number, n: number): number[] {
+  return Array.from({ length: n }, (_, i) => ((i + 0.5) * coverageWidthMm) / n);
+}
+
+/** Pick `count` of `total` indexes spread as evenly as possible (deterministic). */
+function spreadIndexes(total: number, count: number): number[] {
+  if (count >= total) return Array.from({ length: total }, (_, i) => i);
+  return Array.from({ length: count }, (_, j) =>
+    Math.min(total - 1, Math.round(((j + 0.5) * total) / count - 0.5)),
   );
-  if (maxFanCount < 1) return null;
-  const fanCount = requestedFanCount === 'max' ? maxFanCount : requestedFanCount;
-  if (fanCount < 1 || fanCount > maxFanCount) return null;
+}
 
-  const pitchMm = inputs.coverageWidthMm / fanCount;
-  const zoneWidthMm = pitchMm - inputs.fanSizeMm;
-  const maxFansPerModule = Math.floor((inputs.maxModuleLengthMm + 1e-9) / pitchMm);
-  if (maxFansPerModule < 1) return null;
-
-  const moduleCount = Math.min(LIMITS.maxModules, Math.ceil(fanCount / maxFansPerModule));
-  const base = Math.floor(fanCount / moduleCount);
-  const extra = fanCount % moduleCount;
-
-  const modules: ModuleSpec[] = [];
-  let fanCursor = 0;
-  for (let i = 0; i < moduleCount; i++) {
-    const k = base + (i < extra ? 1 : 0);
-    const role: ModuleSpec['role'] =
-      moduleCount === 1 ? 'single' : i === 0 ? 'left' : i === moduleCount - 1 ? 'right' : 'center';
-    const centers = Array.from({ length: k }, (_, j) => (j + 0.5) * pitchMm);
-    modules.push({
-      index: i,
-      role,
-      fanCount: k,
-      xStartMm: fanCursor * pitchMm,
-      lengthMm: k * pitchMm,
-      fanCentersLocalXMm: centers,
-      magnetSitesLocalXMm: selectMagnetSites(k, pitchMm, zoneWidthMm),
-      partKey: `module-${k}fan`,
-    });
-    fanCursor += k;
+/** Choose which candidate site positions carry a site. */
+function selectSites(
+  candidates: ReadonlyArray<{ x: number; end: boolean }>,
+  override: number | null,
+): number[] {
+  const n = candidates.length;
+  if (override !== null) {
+    const picks =
+      override >= n
+        ? candidates.map((_, i) => i)
+        : override === 1
+          ? [Math.floor((n - 1) / 2)]
+          : spreadIndexes(n, override).map((_, j) => Math.round((j * (n - 1)) / (override - 1)));
+    return [...new Set(picks)].sort((a, b) => a - b).map((i) => candidates[i]!.x);
   }
+  const chosen: number[] = [candidates[0]!.x];
+  let last = candidates[0]!.x;
+  for (let i = 1; i < n - 1; i++) {
+    const next = candidates[i + 1]!.x;
+    if (next - last > MAGNET_SITE_MAX_SPACING_MM) {
+      chosen.push(candidates[i]!.x);
+      last = candidates[i]!.x;
+    }
+  }
+  if (n > 1) chosen.push(candidates[n - 1]!.x);
+  return chosen;
+}
+
+export function solveLayout(inputs: LayoutInputs): LayoutOutcome {
+  const W = inputs.coverageWidthMm;
+  const S = inputs.fanSizeMm;
+  const cell = inputs.cellWidthMm;
+  const pop = inputs.population;
+  const nMax = maxFanCountFor(W, S, cell);
+  if (nMax < 1) return fail('fan.noRoomAlongCoverage');
+
+  // ---- 1. slot positions --------------------------------------------------------------
+  let slots: SlotSpec[] = [];
+  let intervals: Interval[] = [];
+
+  const fanCount = pop.mode === 'max' ? nMax : Math.max(1, pop.count);
+
+  if (pop.mode === 'spacing') {
+    const gap = pop.spacingMm;
+    if (gap < 2 * cell - EPS)
+      return fail('layout.spacingTooSmall', { min: Math.ceil(2 * cell * 100) / 100 });
+    const nSp = maxFanCountForSpacing(W, S, cell, gap);
+    if (nSp < 1) return fail('fan.noRoomAlongCoverage');
+    if (fanCount > nSp) return fail('layout.countExceedsMax', { requested: fanCount, max: nSp });
+    const margin = (W - fanCount * S - (fanCount - 1) * gap) / 2;
+    let centers = Array.from({ length: fanCount }, (_, i) => margin + S / 2 + i * (S + gap));
+    if (centers.some((c) => isForbidden(c, inputs.forbiddenCenterIntervals))) {
+      const placed = placeAvoiding(
+        centers,
+        W,
+        S + gap,
+        cell + S / 2,
+        inputs.forbiddenCenterIntervals,
+      );
+      if (!placed) return fail('layout.obstructionConflict');
+      centers = placed;
+    }
+    slots = centers.map((c, i) => ({ index: i, centerXMm: c, kind: 'fan' }));
+    // The plate extends only about half a gap beyond the outer fans (at least one site cell), not over
+    // the whole leftover width: that keeps the end modules short and saves material.
+    const reach = Math.max(cell, gap / 2);
+    intervals = [
+      {
+        start: Math.max(0, centers[0]! - S / 2 - reach),
+        end: Math.min(W, centers[centers.length - 1]! + S / 2 + reach),
+        slotIndexes: slots.map((s) => s.index),
+      },
+    ];
+  } else if (pop.emptySlots !== 'none' && pop.mode === 'count' && fanCount < nMax) {
+    // Slot grid at the maximum count; installed fans spread over the allowed slots.
+    const p = W / nMax;
+    const grid = evenCenters(W, nMax);
+    const allowedIdx = grid
+      .map((c, i) => (isForbidden(c, inputs.forbiddenCenterIntervals) ? -1 : i))
+      .filter((i) => i >= 0);
+    if (allowedIdx.length < fanCount) return fail('layout.obstructionConflict');
+    const chosen = new Set(spreadIndexes(allowedIdx.length, fanCount).map((j) => allowedIdx[j]!));
+    slots = grid.map((c, i) => {
+      if (chosen.has(i)) return { index: i, centerXMm: c, kind: 'fan' as const };
+      const blocked = isForbidden(c, inputs.forbiddenCenterIntervals);
+      const kind =
+        pop.emptySlots === 'open'
+          ? 'open'
+          : blocked
+            ? 'closed'
+            : pop.emptySlots === 'closed'
+              ? 'closed'
+              : 'future';
+      return { index: i, centerXMm: c, kind };
+    });
+    let run: number[] = [];
+    const flush = () => {
+      if (run.length)
+        intervals.push({
+          start: run[0]! * p,
+          end: (run[run.length - 1]! + 1) * p,
+          slotIndexes: [...run],
+        });
+      run = [];
+    };
+    for (const s of slots) {
+      if (s.kind === 'open') flush();
+      else run.push(s.index);
+    }
+    flush();
+    if (intervals.length === 0) return fail('layout.noRoom');
+  } else {
+    if (fanCount > nMax) return fail('layout.countExceedsMax', { requested: fanCount, max: nMax });
+    let centers = evenCenters(W, fanCount);
+    if (centers.some((c) => isForbidden(c, inputs.forbiddenCenterIntervals))) {
+      const placed = placeAvoiding(
+        centers,
+        W,
+        S + 2 * cell,
+        cell + S / 2,
+        inputs.forbiddenCenterIntervals,
+      );
+      if (!placed) return fail('layout.obstructionConflict');
+      centers = placed;
+    }
+    slots = centers.map((c, i) => ({ index: i, centerXMm: c, kind: 'fan' }));
+    if (pop.mode === 'material-saving') {
+      const merged: Interval[] = [];
+      for (const s of slots) {
+        const a = Math.max(0, s.centerXMm - S / 2 - cell);
+        const b = Math.min(W, s.centerXMm + S / 2 + cell);
+        const lastI = merged[merged.length - 1];
+        if (lastI && a <= lastI.end + EPS) {
+          lastI.end = b;
+          lastI.slotIndexes.push(s.index);
+        } else merged.push({ start: a, end: b, slotIndexes: [s.index] });
+      }
+      intervals = merged;
+    } else {
+      intervals = [{ start: 0, end: W, slotIndexes: slots.map((s) => s.index) }];
+    }
+  }
+
+  // ---- 2. modules per interval --------------------------------------------------------
+  const modules: ModuleSpec[] = [];
+  for (let ii = 0; ii < intervals.length; ii++) {
+    const iv = intervals[ii]!;
+    const list = iv.slotIndexes.map((i) => slots[i]!);
+    const m = list.length;
+    const left = (k: number): number => list[k]!.centerXMm - S / 2;
+    const right = (k: number): number => list[k]!.centerXMm + S / 2;
+    const boundary = (k: number): number =>
+      k === 0 ? iv.start : k === m ? iv.end : (right(k - 1) + left(k)) / 2;
+
+    // DP over cut points: minimise module count, then the sum of squared lengths.
+    const best: Array<{ count: number; sq: number; from: number } | undefined> = new Array(m + 1);
+    best[0] = { count: 0, sq: 0, from: -1 };
+    for (let j = 1; j <= m; j++) {
+      for (let i = 0; i < j; i++) {
+        const prev = best[i];
+        if (!prev) continue;
+        const len = boundary(j) - boundary(i);
+        if (len > inputs.maxModuleLengthMm + EPS) continue;
+        const cand = { count: prev.count + 1, sq: prev.sq + len * len, from: i };
+        const cur = best[j];
+        if (!cur || cand.count < cur.count || (cand.count === cur.count && cand.sq < cur.sq - EPS))
+          best[j] = cand;
+      }
+    }
+    if (!best[m])
+      return fail('print.pitchExceedsBuildPlate', {
+        required: Math.ceil((S + 2 * cell) * 100) / 100,
+        available: Math.floor(inputs.maxModuleLengthMm * 100) / 100,
+      });
+    const cuts: number[] = [];
+    for (let j = m; j > 0; j = best[j]!.from) cuts.unshift(j);
+    cuts.unshift(0);
+
+    for (let c = 0; c < cuts.length - 1; c++) {
+      const a = cuts[c]!;
+      const b = cuts[c + 1]!;
+      const x0 = boundary(a);
+      const x1 = boundary(b);
+      const mod = list.slice(a, b);
+      const wl = left(a) - x0;
+      const wr = x1 - right(b - 1);
+      const candidates: Array<{ x: number; end: boolean }> = [];
+      if (wl >= cell - EPS) candidates.push({ x: wl / 2, end: true });
+      for (let k = a + 1; k < b; k++) {
+        const gap = left(k) - right(k - 1);
+        if (gap >= cell - EPS)
+          candidates.push({ x: (right(k - 1) + left(k)) / 2 - x0, end: false });
+      }
+      if (wr >= cell - EPS) candidates.push({ x: x1 - x0 - wr / 2, end: true });
+      if (candidates.length === 0) return fail('layout.noSiteFits');
+      const sites = selectSites(candidates, inputs.sitesPerModuleOverride);
+      const isFirst = c === 0;
+      const isLast = c === cuts.length - 2;
+      const slotsLocal: ModuleSlot[] = mod.map((s) => ({
+        centerLocalXMm: s.centerXMm - x0,
+        kind: s.kind as 'fan' | 'future' | 'closed',
+      }));
+      modules.push({
+        index: modules.length,
+        role: isFirst && isLast ? 'single' : isFirst ? 'left' : isLast ? 'right' : 'center',
+        intervalIndex: ii,
+        xStartMm: x0,
+        lengthMm: x1 - x0,
+        slots: slotsLocal,
+        fanCount: slotsLocal.filter((s) => s.kind === 'fan').length,
+        openingCentersLocalXMm: slotsLocal
+          .filter((s) => s.kind !== 'closed')
+          .map((s) => s.centerLocalXMm),
+        fanCentersLocalXMm: slotsLocal.filter((s) => s.kind === 'fan').map((s) => s.centerLocalXMm),
+        sitesLocalXMm: sites,
+        socketLeft: inputs.connectors && !isFirst,
+        tabRight: inputs.connectors && !isLast,
+        freeLeft: isFirst || !inputs.connectors,
+        freeRight: isLast || !inputs.connectors,
+        plan: { cableSegmentsX: [], tieSlotsX: [], passageSlotsX: [], cutouts: [] },
+        partKey: '',
+        fileStem: '',
+      });
+    }
+  }
+  if (modules.length > LIMITS.maxModules)
+    return fail('layout.tooManyModules', { max: LIMITS.maxModules });
+
+  // ---- 3. summary numbers -------------------------------------------------------------
+  const visible = slots.filter((s) => s.kind !== 'open');
+  const gaps: number[] = [];
+  for (const iv of intervals) {
+    const list = iv.slotIndexes.map((i) => slots[i]!);
+    gaps.push(list[0]!.centerXMm - S / 2 - iv.start);
+    for (let k = 1; k < list.length; k++)
+      gaps.push(list[k]!.centerXMm - list[k - 1]!.centerXMm - S);
+    gaps.push(iv.end - (list[list.length - 1]!.centerXMm + S / 2));
+  }
+  const centers = visible.map((s) => s.centerXMm);
+  const pitchMm =
+    centers.length > 1 ? (centers[centers.length - 1]! - centers[0]!) / (centers.length - 1) : W;
+  const minGap = Math.min(...gaps);
   return {
-    fanCount,
-    maxFanCount,
-    pitchMm,
-    zoneWidthMm,
-    minZoneWidthMm: inputs.minZoneWidthMm,
-    moduleCount,
-    maxFansPerModule,
-    modules,
+    ok: true,
+    layout: {
+      fanCount: slots.filter((s) => s.kind === 'fan').length,
+      slotCount: visible.length,
+      maxFanCount: nMax,
+      pitchMm,
+      minGapMm: minGap,
+      maxGapMm: Math.max(...gaps),
+      zoneWidthMm: minGap,
+      cellWidthMm: cell,
+      moduleCount: modules.length,
+      maxFansPerModule: Math.max(...modules.map((md) => md.fanCount)),
+      modules,
+      slots,
+      intervals: intervals.map((iv) => [iv.start, iv.end] as [number, number]),
+    },
   };
 }
-
-/** Convenience used by tests and the solver: module depth plus layout inputs from a config. */
-export function printableLengthMm(config: GeneratorConfig): { lengthMm: number; widthMm: number } {
-  const p = config.printer;
-  const x = p.buildPlateXMm - 2 * p.marginPerSideMm;
-  const y = p.buildPlateYMm - 2 * p.marginPerSideMm;
-  return { lengthMm: Math.max(x, y), widthMm: Math.min(x, y) };
-}
-
-export function layoutDepthFits(config: GeneratorConfig): boolean {
-  return moduleDepthMm(config) <= printableLengthMm(config).widthMm;
-}
-
-export type { FanDefinition };

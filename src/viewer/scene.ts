@@ -30,6 +30,7 @@ export interface Visibility {
   fans: boolean;
   magnets: boolean;
   radiator: boolean;
+  obstructions: boolean;
 }
 
 export interface ViewerCallbacks {
@@ -48,6 +49,7 @@ const COLORS = {
   magnet: 0x2b2f36,
   cover: 0xd7dde5,
   radiator: 0xb8c4d0,
+  obstruction: 0xc0392b,
   background: 0xf3f5f8,
 } as const;
 
@@ -63,6 +65,8 @@ export class SceneController {
   private readonly fanGroup = new THREE.Group();
   private readonly magnetGroup = new THREE.Group();
   private readonly radiatorGroup = new THREE.Group();
+  private readonly obstructionGroup = new THREE.Group();
+  private sectionPlane: THREE.Plane | null = null;
   private readonly resizeObserver: ResizeObserver;
   private frame = 0;
   private disposed = false;
@@ -102,7 +106,14 @@ export class SceneController {
     sun.position.set(-300, -500, 800);
     this.scene.add(sun);
     this.scene.add(this.content);
-    this.content.add(this.moduleGroup, this.fanGroup, this.magnetGroup, this.radiatorGroup);
+    this.content.add(
+      this.moduleGroup,
+      this.fanGroup,
+      this.magnetGroup,
+      this.radiatorGroup,
+      this.obstructionGroup,
+    );
+    this.renderer.localClippingEnabled = true;
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = false; // damping would need a continuous render loop
@@ -125,6 +136,7 @@ export class SceneController {
     this.clearGroup(this.fanGroup);
     this.clearGroup(this.magnetGroup);
     this.clearGroup(this.radiatorGroup);
+    this.clearGroup(this.obstructionGroup);
     this.moduleObjects = [];
     this.assembly = content?.assembly ?? null;
     if (!content) {
@@ -156,6 +168,7 @@ export class SceneController {
       this.moduleObjects.push({ index: placement.moduleIndex, mesh, base });
     }
     this.buildReferences(content.assembly);
+    this.applySection();
     this.applyStyle();
     this.applyExplode();
     this.fit();
@@ -166,6 +179,7 @@ export class SceneController {
     this.fanGroup.visible = v.fans;
     this.magnetGroup.visible = v.magnets;
     this.radiatorGroup.visible = v.radiator;
+    this.obstructionGroup.visible = v.obstructions;
     this.requestRender();
   }
 
@@ -173,6 +187,32 @@ export class SceneController {
   setStale(stale: boolean): void {
     this.stale = stale;
     this.applyStyle();
+  }
+
+  /** Cut the model at mid depth (Y) so the inside of the modules and the fans can be inspected. */
+  setSection(enabled: boolean): void {
+    this.sectionOn = enabled;
+    this.applySection();
+  }
+
+  private sectionOn = false;
+
+  private applySection(): void {
+    const y = (this.assembly?.radiatorOpeningMm.y ?? 0) / 2;
+    this.sectionPlane = this.sectionOn ? new THREE.Plane(new THREE.Vector3(0, 1, 0), -y) : null;
+    const planes = this.sectionPlane ? [this.sectionPlane] : [];
+    for (const group of [this.moduleGroup, this.fanGroup, this.magnetGroup]) {
+      group.traverse((object) => {
+        const material = (object as THREE.Mesh).material;
+        const list = Array.isArray(material) ? material : material ? [material] : [];
+        for (const m of list) {
+          m.clippingPlanes = planes;
+          m.side = this.sectionOn ? THREE.DoubleSide : THREE.FrontSide;
+          m.needsUpdate = true;
+        }
+      });
+    }
+    this.requestRender();
   }
 
   setExplode(amount: number): void {
@@ -328,9 +368,11 @@ export class SceneController {
     const f = this.explode;
     this.fanGroup.position.z = -f * 40;
     for (const child of this.magnetGroup.children) {
-      const dir = child.userData['outwardY'] as number | undefined;
-      const base = child.userData['baseY'] as number | undefined;
-      if (dir !== undefined && base !== undefined) child.position.y = base + dir * f * 30;
+      const dir = child.userData['outward'] as number | undefined;
+      const base = child.userData['base'] as number | undefined;
+      const axis = child.userData['axis'] as 'y' | 'z' | undefined;
+      if (dir !== undefined && base !== undefined && axis)
+        child.position[axis] = base + dir * f * 30;
     }
     this.requestRender();
   }
@@ -341,6 +383,12 @@ export class SceneController {
       color: COLORS.fan,
       transparent: true,
       opacity: 0.45,
+      roughness: 0.8,
+    });
+    const ghostMaterial = new THREE.MeshStandardMaterial({
+      color: COLORS.fan,
+      transparent: true,
+      opacity: 0.12,
       roughness: 0.8,
     });
     for (const fan of assembly.fans) {
@@ -358,7 +406,7 @@ export class SceneController {
         depth: fan.thicknessMm,
         bevelEnabled: false,
       });
-      const mesh = new THREE.Mesh(geometry, fanMaterial);
+      const mesh = new THREE.Mesh(geometry, fan.installed ? fanMaterial : ghostMaterial);
       mesh.position.set(fan.centerMm[0], fan.centerMm[1], fan.centerMm[2] - fan.thicknessMm / 2);
       this.fanGroup.add(mesh);
     }
@@ -370,7 +418,12 @@ export class SceneController {
     });
     const coverMaterial = new THREE.MeshStandardMaterial({ color: COLORS.cover, roughness: 0.7 });
     const place = (
-      ref: { diameterMm: number; thicknessMm: number; centerMm: [number, number, number] },
+      ref: {
+        diameterMm: number;
+        thicknessMm: number;
+        centerMm: [number, number, number];
+        axis: [number, number, number];
+      },
       material: THREE.Material,
     ): void => {
       const geometry = new THREE.CylinderGeometry(
@@ -379,11 +432,15 @@ export class SceneController {
         ref.thicknessMm,
         48,
       );
-      const mesh = new THREE.Mesh(geometry, material); // CylinderGeometry axis is +Y already
+      const mesh = new THREE.Mesh(geometry, material); // CylinderGeometry axis is +Y
+      const alongZ = Math.abs(ref.axis[2]) > 0.5;
+      if (alongZ) mesh.rotation.x = Math.PI / 2;
       mesh.position.set(...ref.centerMm);
-      const middle = assembly.radiatorOpeningMm.y / 2;
-      mesh.userData['baseY'] = ref.centerMm[1];
-      mesh.userData['outwardY'] = ref.centerMm[1] < middle ? -1 : 1;
+      const axis = alongZ ? 'z' : 'y';
+      const middle = alongZ ? assembly.radiatorOpeningMm.z / 2 : assembly.radiatorOpeningMm.y / 2;
+      mesh.userData['axis'] = axis;
+      mesh.userData['base'] = ref.centerMm[alongZ ? 2 : 1];
+      mesh.userData['outward'] = ref.centerMm[alongZ ? 2 : 1] < middle ? -1 : 1;
       this.magnetGroup.add(mesh);
     };
     for (const m of assembly.magnets) place(m, magnetMaterial);
@@ -410,6 +467,24 @@ export class SceneController {
     );
     outline.position.set(x / 2, y / 2, z / 2);
     this.radiatorGroup.add(outline);
+    const obstructionMaterial = new THREE.MeshStandardMaterial({
+      color: COLORS.obstruction,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.9,
+    });
+    for (const o of assembly.obstructions) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(o.widthMm, o.depthMm, o.heightMm),
+        obstructionMaterial,
+      );
+      mesh.position.set(
+        o.xStartMm + o.widthMm / 2,
+        o.yStartMm + o.depthMm / 2,
+        o.zStartMm + o.heightMm / 2,
+      );
+      this.obstructionGroup.add(mesh);
+    }
     const axes = new THREE.AxesHelper(Math.min(60, x / 4));
     this.radiatorGroup.add(axes);
   }

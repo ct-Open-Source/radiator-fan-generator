@@ -9,8 +9,28 @@ import { SCHEMA_VERSION } from './types';
  * A configuration from a NEWER schema than this build knows is rejected, never guessed.
  */
 type Migration = (value: Record<string, unknown>) => Record<string, unknown>;
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 const MIGRATIONS: Record<number, Migration> = {
-  // Example for the future: 1: (v) => ({ ...v, schemaVersion: 2, ... }),
+  /**
+   * v1 -> v2: screws now go from the mount into the fan through countersunk holes, so the
+   * screw boss / pilot-hole parameters disappear; new option groups fall back to defaults.
+   * `radiator.availableHeightMm` stays, but is now only a hint.
+   */
+  1: (v) => {
+    const next: Record<string, unknown> = { ...v, schemaVersion: 2 };
+    if (isRecord(v['design'])) {
+      const design = { ...v['design'] };
+      delete design['screwPilotDiameterMm'];
+      delete design['screwPadHeightMm'];
+      delete design['screwTopSkinMm'];
+      next['design'] = design;
+    }
+    return next;
+  },
 };
 
 export interface MigrationResult {
@@ -19,10 +39,10 @@ export interface MigrationResult {
 }
 
 export function migrateConfig(input: unknown): MigrationResult {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+  if (!isRecord(input)) {
     return { value: input, diagnostics: [] };
   }
-  let current = input as Record<string, unknown>;
+  let current = input;
   const declared = current['schemaVersion'];
   if (typeof declared !== 'number' || !Number.isInteger(declared) || declared < 1) {
     return {

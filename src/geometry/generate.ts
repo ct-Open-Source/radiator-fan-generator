@@ -1,19 +1,27 @@
+import type { Manifold } from 'manifold-3d';
 import type { GeneratorConfig } from '../config/types';
 import { diag, type Diagnostic } from '../domain/diagnostics';
 import { NUMERICAL } from '../domain/constants';
 import { writeBinaryStl } from '../export/stl';
 import { validateBinaryStl, type StlReport } from '../export/validateStl';
-import { printableLengthMm } from '../solver/layout';
-import type { Solution } from '../solver/solve';
-import { moduleDepthMm } from '../solver/derived';
+import { usesMagnets, usesSprings } from '../solver/derived';
+import { countParts } from '../solver/counts';
+import { printableLengthMm, type Solution } from '../solver/solve';
+import {
+  connectorTest,
+  coverRecessTest,
+  fastenerHoleTest,
+  fitSlice,
+  magnetPocketTest,
+  springTest,
+} from './calibration';
+import { blankingPlug, sensorHolder } from './extras';
 import { coverDisc } from './features/magnetPocket';
-import type { Manifold } from 'manifold-3d';
 import { withScope, type Kernel, type Scope } from './kernel';
 import { boundingBox, meshFromManifold, type BoundingBox, type MeshData } from './mesh';
 import { buildModule } from './module';
-import { coverRecessTest, fitSlice, magnetPocketTest, screwPilotTest } from './calibration';
 
-export type PartKind = 'module' | 'cover' | 'calibration';
+export type PartKind = 'module' | 'cover' | 'plug' | 'accessory' | 'calibration';
 
 export interface GeneratedPart {
   /** Stable identifier shared by identical parts (== ModuleSpec.partKey for modules). */
@@ -43,14 +51,22 @@ export interface GenerationResult {
   generator: string;
 }
 
-export const GENERATOR_NAME = 'radiator-fan-generator 0.1.0';
+export const GENERATOR_NAME = 'radiator-fan-generator 0.2.0';
 
 function round(v: number): string {
   return String(Math.round(v * 100) / 100).replace('.', 'p');
 }
 
-export function moduleFileName(fanCount: number, fanSizeMm: number): string {
-  return `module-${fanCount}fan${fanCount > 1 ? 's' : ''}-${fanSizeMm}mm.stl`;
+export class GeometryError extends Error {}
+
+function build(scope: Scope, make: (scope: Scope) => Manifold, label: string): MeshData {
+  const solid = make(scope);
+  if (solid.status() !== 'NoError' || solid.isEmpty()) {
+    throw new GeometryError(`${label}: kernel status ${solid.status()}`);
+  }
+  // Clean up zero-area triangles and edge-only contacts before meshing (see NUMERICAL).
+  const clean = scope.track(solid.simplify(NUMERICAL.simplifyToleranceMm));
+  return meshFromManifold(clean);
 }
 
 /**
@@ -78,38 +94,60 @@ export function generateParts(kernel: Kernel, solution: Solution): GenerationRes
     if (entry) entry.quantity++;
     else byKey.set(m.partKey, { spec: m, quantity: 1 });
   }
-  const sorted = [...byKey.entries()].sort(([a], [b]) => a.localeCompare(b)); // deterministic order
+  const sorted = [...byKey.entries()].sort(([, a], [, b]) =>
+    a.spec.fileStem.localeCompare(b.spec.fileStem),
+  );
 
   for (const [key, { spec, quantity }] of sorted) {
-    const mesh = withScope((scope) => {
-      const solid = buildModule(kernel, scope, config, fan, pocket, spec);
-      if (solid.status() !== 'NoError' || solid.isEmpty()) {
-        throw new GeometryError(`module ${key}: kernel status ${solid.status()}`);
-      }
-      return meshFromManifold(solid);
-    });
+    const mesh = withScope((scope) =>
+      build(scope, (s) => buildModule(kernel, s, config, fan, pocket, spec), `module ${key}`),
+    );
     parts.push(
-      finalizePart(
-        key,
-        'module',
-        moduleFileName(spec.fanCount, fan.sizeMm),
-        quantity,
-        mesh,
-        config,
-        diagnostics,
-      ),
+      finalizePart(key, 'module', `${spec.fileStem}.stl`, quantity, mesh, config, diagnostics),
     );
   }
 
-  const siteCount = layout.modules.reduce((n, m) => n + m.magnetSitesLocalXMm.length, 0);
-  if (siteCount > 0) {
+  const counts = countParts(config, layout);
+  if (counts.magnets > 0) {
     const mesh = withScope((scope) => meshFromManifold(coverDisc(kernel, scope, pocket)));
     parts.push(
       finalizePart(
         'magnet-cover',
         'cover',
         `magnet-cover-${round(config.attachment.magnetDiameterMm)}mm.stl`,
-        siteCount * 2,
+        counts.magnets,
+        mesh,
+        config,
+        diagnostics,
+      ),
+    );
+  }
+  if (counts.futureOpenings > 0) {
+    const mesh = withScope((scope) =>
+      build(scope, (s) => blankingPlug(kernel, s, config, fan), 'blanking plug'),
+    );
+    parts.push(
+      finalizePart(
+        'blanking-plug',
+        'plug',
+        `blanking-plug-${round(fan.airflowOpeningDiameterMm)}mm.stl`,
+        counts.futureOpenings,
+        mesh,
+        config,
+        diagnostics,
+      ),
+    );
+  }
+  if (config.accessories.sensorHolder) {
+    const mesh = withScope((scope) =>
+      build(scope, (s) => sensorHolder(kernel, s, config), 'sensor holder'),
+    );
+    parts.push(
+      finalizePart(
+        'sensor-holder',
+        'accessory',
+        `sensor-holder-${round(config.accessories.sensorDiameterMm)}mm.stl`,
+        1,
         mesh,
         config,
         diagnostics,
@@ -118,7 +156,6 @@ export function generateParts(kernel: Kernel, solution: Solution): GenerationRes
   }
 
   const calibration = generateCalibration(kernel, solution, diagnostics);
-
   return {
     parts,
     calibration,
@@ -127,8 +164,6 @@ export function generateParts(kernel: Kernel, solution: Solution): GenerationRes
     generator: GENERATOR_NAME,
   };
 }
-
-export class GeometryError extends Error {}
 
 function finalizePart(
   id: string,
@@ -177,15 +212,6 @@ function finalizePart(
   return { id, kind, fileName, quantity, mesh, stl, report, bbox, volumeMm3: report.volumeMm3 };
 }
 
-/** Expected module bounding box in the print frame, from the design values. */
-export function expectedModuleSizeMm(
-  config: GeneratorConfig,
-  lengthMm: number,
-  heightMm: number,
-): [number, number, number] {
-  return [lengthMm, moduleDepthMm(config), heightMm];
-}
-
 /**
  * Calibration parts are optional helpers: a failure is reported as a WARNING and the
  * affected part is left out (never exported invalid); it must not block the main export.
@@ -198,39 +224,56 @@ function generateCalibration(
   const { layout, config, fan, pocket } = solution;
   if (!layout) return [];
   const spec = layout.modules[0]!;
-  const jobs: Array<{ id: string; fileName: string; build: (scope: Scope) => Manifold }> = [
-    {
+  const jobs: Array<{ id: string; fileName: string; build: (scope: Scope) => Manifold }> = [];
+  if (usesMagnets(config)) {
+    jobs.push({
       id: 'calibration-magnet-pocket',
       fileName: 'calibration-magnet-pocket.stl',
       build: (s) => magnetPocketTest(kernel, s, config),
-    },
-    {
+    });
+    jobs.push({
       id: 'calibration-cover-recess',
       fileName: 'calibration-cover-recess.stl',
       build: (s) => coverRecessTest(kernel, s, config),
-    },
-    {
-      id: 'calibration-screw-pilot',
-      fileName: 'calibration-screw-pilot.stl',
-      build: (s) => screwPilotTest(kernel, s, config),
-    },
-    {
-      id: 'calibration-fit-slice',
-      fileName: 'calibration-fit-slice.stl',
-      build: (s) => fitSlice(kernel, s, config, fan, pocket, spec, layout.zoneWidthMm),
-    },
-  ];
+    });
+  }
+  if (config.fanMounting.method !== 'clips') {
+    jobs.push({
+      id: 'calibration-fastener-hole',
+      fileName: 'calibration-fastener-hole.stl',
+      build: (s) => fastenerHoleTest(kernel, s, config),
+    });
+  }
+  if (usesSprings(config)) {
+    jobs.push({
+      id: 'calibration-spring',
+      fileName: 'calibration-spring.stl',
+      build: (s) => springTest(kernel, s, config),
+    });
+  }
+  if (config.connectors.enabled && layout.moduleCount > 1) {
+    jobs.push({
+      id: 'calibration-connector-tab',
+      fileName: 'calibration-connector-tab.stl',
+      build: (s) => connectorTest(kernel, s, config, true),
+    });
+    jobs.push({
+      id: 'calibration-connector-socket',
+      fileName: 'calibration-connector-socket.stl',
+      build: (s) => connectorTest(kernel, s, config, false),
+    });
+  }
+  jobs.push({
+    id: 'calibration-fit-slice',
+    fileName: 'calibration-fit-slice.stl',
+    build: (s) => fitSlice(kernel, s, config, fan, pocket, spec),
+  });
+
   const out: GeneratedPart[] = [];
   for (const job of jobs) {
     const local: Diagnostic[] = [];
     try {
-      const mesh = withScope((scope) => {
-        const solid = job.build(scope);
-        if (solid.status() !== 'NoError' || solid.isEmpty()) {
-          throw new GeometryError(`${job.id}: kernel status ${solid.status()}`);
-        }
-        return meshFromManifold(solid);
-      });
+      const mesh = withScope((scope) => build(scope, job.build, job.id));
       const part = finalizePart(job.id, 'calibration', job.fileName, 1, mesh, config, local);
       if (local.length === 0) out.push(part);
     } catch (error) {
